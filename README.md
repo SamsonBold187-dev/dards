@@ -91,6 +91,12 @@ The design choices that carry the weight:
   every file it accepts and the commit each stage saw, so a verdict rewritten
   later, or a commit added after review, stops the job. Every transition is
   appended to the job's `events.jsonl`.
+- **Every agent run can be traced.** When an agent starts, the job's events
+  record the hash of every file in the job folder it starts from. When it ends,
+  its transcript is copied to the job's `transcripts/` folder, together with
+  the files it read. The orchestrator's own reasons are kept as notes.
+  `./fx trace <job>` prints it all, so a wrong decision can be followed back
+  to the context that led to it.
 - **The checks come from `main`.** The gate runs `checks.sh` from the main
   checkout and fails a branch that touches the factory's own files or the
   configuration the checks read (`pyproject.toml`, any `conftest.py`). The
@@ -205,6 +211,7 @@ one. Its tests run with `python3 -m pytest factory/tests -q`.
 | `./fx bench` | Sets up replays of past jobs on other models, and compares them with the original |
 | `./fx config` | Shows the settings worth changing; `./fx config concurrency 2` changes one |
 | `./fx show <job>` | For a job that waits for you: the decision, the change and your options |
+| `./fx trace <job>` | A job's history: what each agent started from, its kept transcript, the files it read, and the orchestrator's notes |
 | `./fx answer <job>` | Answers the question a job asked, so it can go on |
 | `./fx approve <job>` | Approves it: the factory runs the checks again and merges |
 | `./fx feedback <job>` | Sends it back to work with your instructions; `--spec` sends it back to the spec writer |
@@ -289,6 +296,7 @@ shows why, and the commands for your options with a copy button each.
 
 ```bash
 ./fx show <job>         # the decision, the change and your options
+./fx trace <job>        # how the job got there: each agent's inputs, transcript and notes
 ./fx answer <job>       # answer a question intake asked; you write the answer
 ./fx approve <job>      # approve it: the factory runs the checks again and merges
 ./fx feedback <job>     # send it back to work; you write what should change
