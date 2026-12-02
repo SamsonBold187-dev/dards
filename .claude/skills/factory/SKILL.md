@@ -113,6 +113,21 @@ tool returns. Resume it with `SendMessage` to that name or id when this
 session spawned it; otherwise spawn a new `builder`. Start every message to it
 with `<header>` too.
 
+Record every agent run, so a person can later see what it started from and
+what it did:
+
+- right before the Agent call: `factory/bin/job spawn <id> <agent>` (it hashes
+  the job folder the agent starts from);
+- when the agent finishes: `factory/bin/job ran <id> <agent> <agent-id>`, with
+  the agent id the Agent tool returned (it keeps the transcript in the job
+  folder);
+- whenever you decide something a transition doesn't show (resuming an agent,
+  retrying a step, why you park a job), one line on stdin to
+  `factory/bin/job note <id>`.
+
+`factory/bin/job trace <id>` prints all of it. For unattended runs prefer
+`./fx drive`: it makes these calls from code, not from memory.
+
 An agent's reply is not its result; its file is. If an agent replies but its
 file is missing (the script says so, or `job sync` still shows `pending`),
 resume that agent once with `Your file <path> does not exist. Write it now,

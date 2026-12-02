@@ -94,6 +94,23 @@ def test_a_job_goes_from_intake_to_merged_with_no_orchestrator(sb):
     assert not (sb.repo / "factory/jobs/.drive/drive.json").exists()
 
 
+def test_every_agent_run_is_recorded_with_its_inputs_transcript_and_the_drivers_notes(sb):
+    queue(sb, "Add a thing")
+    Drive(sb, {"tokens": 1}).run()
+    job_id = only_job(sb)
+    events = [json.loads(x) for x in (sb.dir(job_id) / "events.jsonl").read_text().splitlines()]
+    agents = ["intake", "spec-writer", "builder", "reviewer-code", "approver"]
+    spawns = {e["agent"]: e["inputs"] for e in events if e["event"] == "spawn"}
+    runs = [e for e in events if e["event"] == "ran"]
+    assert list(spawns) == [r["agent"] for r in runs] == agents
+    assert "intake.md" not in spawns["intake"] and "build.md" in spawns["approver"]
+    for n, r in enumerate(runs, 1):
+        assert r["transcript"] == f"transcripts/{n:02d}-{r['agent']}.jsonl"
+        assert (sb.dir(job_id) / r["transcript"]).exists() and r["read"][0].endswith("issue.md")
+    notes = [e["text"] for e in events if e["event"] == "note"]
+    assert any(n.endswith("created → intake") for n in notes) and any(n.endswith("gate PASS") for n in notes)
+
+
 def test_each_agent_gets_the_prompt_model_tools_and_guard_skill_md_gives_it(sb):
     queue(sb, "Add a thing")
     drive = Drive(sb, {})
@@ -225,7 +242,9 @@ def test_concurrency_is_respected(sb):
     data["concurrency"] = 2
     (sb.repo / "factory/config.json").write_text(json.dumps(data, indent=2))
     queue(sb, "First thing", "Second thing", "Third thing")
-    drive = Drive(sb, {"sleep": 0.3})
+    # Long enough to outlast the driver's own `job` calls between two spawns (about a second each on
+    # Windows), or one job's agent ends before the other's starts and nothing ever overlaps.
+    drive = Drive(sb, {"sleep": 3})
     drive.run()
     jobs = [line.split()[0] for line in sb.job("summary").stdout.splitlines()[1:-1]]
     assert len(jobs) == 3 and all(sb.state(j)["stage"] == "merged" for j in jobs)

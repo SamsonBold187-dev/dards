@@ -28,6 +28,10 @@ Usage:
   job mark-merged <job> <sha>    local host: record a merge a person made by hand (squash, rebase)
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job sync <job>                 refresh reviews, gate and cost from the job's files
+  job spawn <job> <agent>        before an agent starts: record the hash of every file in the job folder
+  job ran <job> <agent> <id>     after it ends: keep its transcript (session or agent id) in transcripts/
+  job note <job>                 record the orchestrator's reason (stdin) in the job's events
+  job trace <job>                the job's events: transitions, what each agent started from and read, notes
   job summary [<job>...]         table of jobs: issue, stage, round, cost, time
   job answer <job>               post the author's answer (stdin) on the job's issue
   job new-issue <title>          file a new `factory` issue with the body on stdin; prints its ref
@@ -786,6 +790,106 @@ def cost_usd(job):
                       + write_1h * p["cache_write_1h"]
                       + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
     return round(total, 2), sorted(unpriced)
+
+
+# ---- Agent runs: what each agent was given, and what it did ----------------
+#
+# The verdict files say what an agent concluded; these records let a person
+# check how it got there. `spawn` hashes the job folder when an agent starts,
+# `ran` keeps its transcript when it ends, `note` keeps the orchestrator's own
+# reasons. Like cost, they are reports: a missing transcript never stops a job.
+
+TRANSCRIPTS = "transcripts"
+NOT_INPUTS = {"job.json", "events.jsonl", ".lock"}
+READ_TOOLS = {"Read": "file_path", "Grep": "path", "Glob": "path"}
+RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+def job_inputs(job):
+    """Every file in the job folder an agent could read, with its hash."""
+    d = job_dir(job["id"])
+    return {p.relative_to(d).as_posix(): digest(p) for p in sorted(d.rglob("*"))
+            if p.is_file() and p.name not in NOT_INPUTS and p.relative_to(d).parts[0] != TRANSCRIPTS}
+
+
+def find_transcript(run_id):
+    """A headless session's transcript (`claude -p`), or an Agent tool subagent's."""
+    d = transcripts_dir()
+    candidates = [d / f"{run_id}.jsonl", *d.glob(f"*/subagents/agent-{run_id}.jsonl")]
+    return next((p for p in candidates if p.is_file()), None)
+
+
+def files_read(transcript):
+    """The paths the agent's Read, Grep and Glob calls named, once each, in order.
+    Reads through Bash (cat, git show) are in the transcript, not in this list."""
+    read = {}
+    for line in transcript.read_text(encoding="utf-8").splitlines():
+        try:
+            msg = json.loads(line).get("message")
+        except (ValueError, AttributeError):
+            continue
+        content = msg.get("content") if isinstance(msg, dict) else None
+        for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in READ_TOOLS:
+                target = (block.get("input") or {}).get(READ_TOOLS[block["name"]])
+                if target:
+                    read[target] = None
+    return list(read)
+
+
+def cmd_spawn(job, agent):
+    require(RUN_NAME.fullmatch(agent), f"{agent!r} isn't an agent name")
+    inputs = job_inputs(job)
+    event(job, "spawn", agent=agent, inputs=inputs)
+    print(f"{job['id']}: {agent} starts with {len(inputs)} files in the job folder")
+
+
+def cmd_ran(job, agent, run_id):
+    require(RUN_NAME.fullmatch(agent), f"{agent!r} isn't an agent name")
+    require(RUN_NAME.fullmatch(run_id), f"{run_id!r} isn't a session or agent id")
+    source = find_transcript(run_id)
+    if not source:
+        warn(f"no transcript for {agent} ({run_id}) under {transcripts_dir()}; recorded without one")
+        event(job, "ran", agent=agent, run=run_id, transcript=None)
+        return
+    kept_dir = job_dir(job["id"]) / TRANSCRIPTS
+    kept_dir.mkdir(exist_ok=True)
+    kept = kept_dir / f"{len(list(kept_dir.glob('*.jsonl'))) + 1:02d}-{agent}.jsonl"
+    shutil.copyfile(source, kept)
+    rel = kept.relative_to(job_dir(job["id"])).as_posix()
+    event(job, "ran", agent=agent, run=run_id, transcript=rel, sha256=digest(kept), read=files_read(kept))
+    print(f"{job['id']}: {agent}'s transcript kept as {rel}")
+
+
+def cmd_note(job, text):
+    require(text.strip(), "no note on stdin")
+    event(job, "note", text=text.strip())
+
+
+def cmd_trace(job):
+    """The job's events in order, with what each agent started from and read."""
+    path = job_dir(job["id"]) / "events.jsonl"
+    require(path.exists(), f"{job['id']} has no events.jsonl yet")
+    inputs_before = {}
+    for line in path.read_text().splitlines():
+        e = json.loads(line)
+        what = e.pop("event")
+        prefix = f"{e.pop('at')}  r{e.pop('round')}  {(e.pop('commit') or '-')[:7]:7}  "
+        if what == "advance":
+            print(f"{prefix}{e['from']} -> {e['to']}" + ("  (parked)" if e.get("parked") else ""))
+        elif what == "spawn":
+            changed = [rel for rel, h in e["inputs"].items() if inputs_before.get(rel) != h]
+            inputs_before = e["inputs"]
+            print(f"{prefix}start {e['agent']}: {len(e['inputs'])} files, new or changed: "
+                  f"{', '.join(changed) or 'none'}")
+        elif what == "ran":
+            print(f"{prefix}end {e['agent']}: transcript {e['transcript'] or 'not found'}")
+            for target in e.get("read", []):
+                print(f"{' ' * len(prefix)}  read {target}")
+        elif what == "note":
+            print(f"{prefix}note: {e['text']}")
+        else:
+            print(f"{prefix}{what} " + " ".join(f"{k}={v}" for k, v in e.items()))
 
 
 # ---- Sync: fields derived from files ---------------------------------------
@@ -1685,8 +1789,8 @@ def cmd_summary(args):
           + ("; + marks a job with unpriced models" if any(j.get("cost_incomplete") for j in jobs) else "") + ")")
 
 
-READ_ONLY = {"summary", "issues", "show"}
-TAKES_STDIN = {"feedback", "reject", "park", "answer", "new-issue", "propose"}
+READ_ONLY = {"summary", "issues", "show", "trace"}
+TAKES_STDIN = {"feedback", "reject", "park", "answer", "new-issue", "propose", "note"}
 
 
 def main(argv):
@@ -1742,6 +1846,14 @@ def main(argv):
             save(job)
             reviews = " ".join(f"{k}:{v}" for k, v in job["reviews"].items())
             print(f"{job['id']}: {job['stage']} round {job['round']} gate {job['gate'] or '-'} {reviews}".rstrip())
+        elif cmd == "spawn" and len(args) == 2:
+            cmd_spawn(resolve(args[0]), args[1])
+        elif cmd == "ran" and len(args) == 3:
+            cmd_ran(resolve(args[0]), args[1], args[2])
+        elif cmd == "note" and len(args) == 1:
+            cmd_note(resolve(args[0]), text)
+        elif cmd == "trace" and len(args) == 1:
+            cmd_trace(resolve(args[0]))
         elif cmd == "summary":
             cmd_summary(args)
         else:
