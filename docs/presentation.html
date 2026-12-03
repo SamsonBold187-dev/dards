@@ -274,7 +274,7 @@ ${seg(0, X.src + 34, X.intake - 80)}${seg(1, X.intake + 80, X.route - 60)}${seg(
 ${seg(4, X.build + 80, X.gate - 60)}${seg(5, X.gate + 60, X.split - 12)}${seg(6, X.join + 12, X.approve - 80)}${seg(7, X.approve + 80, X.merge - 60)}${seg(8, X.merge + 60, X.main - 14)}
 
 <circle class="machine" cx="${X.src}" cy="${Y}" r="34"/>${eng(X.src, Y - 66, 'ISSUES')}
-${machine('intake', X.intake, Y, 'INTAKE', 'Fable')}
+${machine('intake', X.intake, Y, 'INTAKE', 'Opus')}
 <g class="station" data-st="route" id="st-route"><rect class="box" x="${X.route - 60}" y="${Y - 60}" width="120" height="120" rx="6"/>
   <circle class="machine" cx="${X.route}" cy="${Y}" r="30"/><line class="blade" x1="${X.route}" y1="${Y}" x2="${X.route + 26}" y2="${Y - 15}"/>${eng(X.route, Y - 90, 'ROUTE')}${lamp('route', X.route + 62, Y - 62)}</g>
 ${machine('spec', X.spec, Y, 'SPEC', 'Opus')}

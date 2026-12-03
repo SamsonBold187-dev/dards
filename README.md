@@ -46,7 +46,7 @@ the same by hand); the place you cloned from becomes the remote `upstream`,
 and `git pull upstream main` brings in course updates.
 
 You need git, Python 3.10+ with pytest and ruff, and Claude Code 2.1.257 or
-later on a plan that includes Fable. `./fx doctor` checks all of that and says
+later, signed in. `./fx doctor` checks all of that and says
 what is missing. The scripts are tested on macOS, Ubuntu and Windows, natively or
 in WSL. See [docs/local-mode.md](docs/local-mode.md) for the setup and the
 Windows steps.
