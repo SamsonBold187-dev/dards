@@ -22,7 +22,11 @@ its parts as they are in the code: the scripts, the agents, the state files and
 who may write each one. Every box links to the lines it is drawn from. It was
 made with [Archify](https://github.com/tt-a1i/archify) from
 `docs/architecture.archify.json`; edit that file and render it again when the
-factory's structure changes.
+factory's structure changes. Open work on the factory itself is in
+[docs/open-issues.md](docs/open-issues.md).
+
+**Running your own issue?** [docs/run-an-issue.md](docs/run-an-issue.md) goes
+from a Markdown issue file to a merged change in six steps.
 
 ## Quick start
 
