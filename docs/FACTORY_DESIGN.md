@@ -1,6 +1,6 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.9 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.10 · last updated 2026-12-19 · see Changelog at the end.
 > Companion files: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs) · `docs/FACTORY_TODO.md` (todo register with statuses).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
@@ -119,7 +119,7 @@ A backend-only bugfix therefore gets no UX/UI reviewer. The core stations (intak
 |---|---|---|---|---|---|---|---|
 | Intake | ✓ (issue) | – | – | – | – | – | – |
 | Spec writer | ✓ | writes | – | – | – | – | – |
-| Build | ✓ (spec) | read | – | writes | ✓ | – | **[OPEN → Q7b]** |
+| Build | ✓ (spec) | read | – | writes | ✓ | – | **– (Q7b: injection risk)** |
 | Review code/security | **–** | – | – | ✓ | ✓ | – | – |
 | Review UX/UI | ✓ (spec) | – | – | ✓ | ✓ | – | – |
 | Orchestrator | ✓ | – | – | – | ✓ | **✓** | – |
@@ -378,13 +378,13 @@ Grafana panels link to the DARDS trace view by job id. Scrub secrets before anyt
 ### 6.3 Security baseline
 - **Lethal trifecta** (Willison): never combine access to private data, exposure to untrusted content, and the ability to communicate externally in one agent.
 - **[DECIDED] Containers always** (principle 5).
-- **[DECIDED 2026-12-19] Runtime licence: note + log warning** (Q26).
-  - Support any container runtime; Docker Engine inside WSL2 and Podman are the free options.
-  - `docs/container.md` carries a licence note: **Docker Desktop needs a paid subscription in companies with 250+ employees or $10M+ revenue**.
-  - `./fx doctor` and the start of `./fx drive` / `./fx run` log a warning when the detected runtime is Docker Desktop.
-  - If no container runtime is found, the driver refuses to start. An explicit `--no-container` override logs a warning on every run.
-
-  (Interpretation of the owner's "note and log warning"; confirm.)
+- **[DECIDED 2026-12-19, corrected] Container switch and warning** (Q26, V2).
+  - `containers: true` in `factory/config.json` is the default. A factory run (`/factory run`, `./fx drive`, `./fx bench run`) stops before any agent starts if no container runtime is available.
+  - `containers: false` switches containers off. Every factory run then starts with a warning that agents run without a container.
+  - `factory/config.json` is already a protected path, so a job can't switch containers off. Inside the container it is also mounted read-only [PROPOSED].
+  - Any OCI runtime works (Docker Engine, e.g. inside WSL2, or Podman). `docs/container.md` keeps the licence note: **Docker Desktop needs a paid subscription in companies with 250+ employees or $10M+ revenue**. The earlier "warn on Docker Desktop" idea is dropped.
+- **[DECIDED 2026-12-19] No web for agents** (Q7b): web access would open a prompt-injection channel. The container egress allowlist holds only the model API endpoint. The researcher is the only exception, isolated (§6.4) [same rule for all other agents: PROPOSED].
+  - Consequence: no package installs from inside an agent container → Q37.
 - Load `.claude/` only from protected main; DARDS's gate already fails any job that edits `.claude/` or the factory.
 - **[DECIDED] Trust model:** probably only the owner submits work, but the design stays open to anyone. Treat issue and research content as untrusted regardless.
 
@@ -528,7 +528,7 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-18 | Delegation: guarded in production, free in replay (Q14) | DECIDED |
 | 2026-12-18 | Comparison agent: trial in `fx bench` first (Q17) | DECIDED |
 | 2026-12-18 | Internal company use; GPLv3 acceptable (Q22) | DECIDED |
-| 2026-12-19 | Container runtime: any; licence note in docs + log warning on Docker Desktop (Q26) | DECIDED |
+| 2026-12-19 | ~~Container runtime: any; licence note in docs + log warning on Docker Desktop (Q26)~~ | SUPERSEDED (misread) |
 | 2026-12-19 | Spec-blind reviewers don't read `build.md`; they get a script-generated diff summary | DECIDED |
 | 2026-12-19 | Interview: a prompt starts `/interview` and produces a complete issue through the tracker | DECIDED (goal); output format Q31 |
 | 2026-12-19 | External trusted intake sources (e.g. Jira) via DARDS's tracker interface; configurable stream + manual trigger per ticket | DECIDED (goal); details Q28, Q29 |
@@ -549,6 +549,9 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | Containers are part of milestone 1 (Q35) | DECIDED |
 | 2026-12-19 | Research questions R1–R5; R5 (interchangeable, configurable parts) added by the owner (Q36) | DECIDED |
 | 2026-12-19 | M1, M2, M6 scheduled as `next` because R5 is a use case for §17 | PROPOSED |
+| 2026-12-19 | Containers default on; run stops without a runtime; `containers: false` in config warns at every run start; any OCI runtime; licence note in docs (Q26, V2, corrected) | DECIDED |
+| 2026-12-19 | No web for the builder: injection risk; egress = model API only (Q7b) | DECIDED |
+| 2026-12-19 | O3 (configuration hash per run) is part of milestone 1 | DECIDED |
 
 ## 12. Owner notes → design (check of 2026-12-18)
 
@@ -579,7 +582,8 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 
 **Still open:**
 - **Q6 (later):** when to start the factory eval, and whether Harbor joins `fx bench` for end-to-end runs (§15.1).
-- **Q7b:** may the builder use the web (docs, package indexes)? This affects the lethal trifecta and the container network allowlist. **Now blocks milestone 1**, since containers are part of it (Q35).
+- ~~Q7b Builder web access~~ **Resolved 2026-12-19:** no; injection risk. Egress = model API only (§6.3).
+- **Q37 Dependencies without agent network (blocks milestone 1):** (a) the image holds the project's locked dependencies; a job that needs a new one stops BLOCKED and the human adds it; (b) the builder edits the dependency file, the job parks for human approval of the new dependency, then the driver rebuilds the image with network to the package index only; (c) a local package mirror (e.g. devpi, Verdaccio) serving only allowlisted packages. Note: installing a package runs its install code, so a new dependency is a supply-chain decision, not a formality.
 - **Q13b:** which telemetry pipeline: Claude Code OTel → Telegraf → InfluxDB, or DARDS writing metrics itself? Is Loki available in the company's Grafana?
 - ~~Q20b Auto-merge evidence~~ **Dropped 2026-12-19:** the human may switch `auto_merge` on at any time; KPIs only inform (§8.1).
 - **Q24 Job profiles:** should DARDS get per-type profiles (bugfix / feature / refactor / docs) that add or skip stations? Rule: never skip gate or acceptance tests for code changes.
@@ -616,7 +620,7 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | Acceptance tests sealed, hermetic | exists | — |
 | Hidden random inputs (§7 L5) | missing | Spec writer adds property tests; gate runs them with a secret seed |
 | Mutation testing (§7 L6) | missing | `mutmut` in the gate; risk-dependent |
-| Containers always (§6.3) | missing (recipe in `docs/container.md`) | Container per agent run; licence note + Docker Desktop warning |
+| Containers always (§6.3) | missing (recipe in `docs/container.md`) | Container per agent run; stop without runtime; warning when switched off in config; egress = model API only |
 | Tracker interface for Jira etc. (§5.6) | exists (`FilesTracker`, `KataTracker` in `factory/bin/job`) | `JiraTracker`; multi-tracker (Q28); stream policy (Q29) |
 | Interview skill (§5.2) | missing | `.claude/skills/interview/SKILL.md` + `./fx interview` |
 | Live / post-run monitor (§16.4) | missing (guard is deterministic only) | Prompt hook on `PreToolUse`, directive check at `SubagentStop`/`Stop` (Q30) |
@@ -885,6 +889,10 @@ Where Claude-specific features clearly win (e.g. prompt hooks for a quick live m
 
 ## Changelog
 
+- **2026-12-19 · v0.10:**
+  - Q7b resolved: no web for agents (injection risk); egress = model API only.
+  - Container switch corrected (V2): default on, run stops without a runtime, warning at run start when switched off; Docker Desktop warning dropped.
+  - O3 moved into milestone 1. New Q37 (dependencies without network) blocks milestone 1.
 - **2026-12-19 · v0.9:**
   - Research questions R1–R5 recorded in §1 (Q36).
   - Containers moved into milestone 1 (Q35); Q7b now blocks milestone 1.

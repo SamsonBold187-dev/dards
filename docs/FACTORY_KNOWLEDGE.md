@@ -1,6 +1,6 @@
 # FACTORY_KNOWLEDGE.md — Theory, options and alternatives for DARDS
 
-> Living reference. Version 0.3 · last updated 2026-12-19 · see Changelog at the end.
+> Living reference. Version 0.4 · last updated 2026-12-19 · see Changelog at the end.
 > Decisions live in `docs/FACTORY_DESIGN.md`; this file explains the *why* and the *alternatives*. References like "Design §7" point there.
 > Confidence: **high** = established/primary source; **medium** = practitioner source or own synthesis; **low** = single report or unverified.
 
@@ -138,8 +138,14 @@ Each table lists the options, trade-offs and the current choice.
 |---|---|---|---|
 | Containers always | Credentials and home folder out of reach | Setup, slower, licence check | **Chosen** (Q7) |
 | Bash sandbox only | Cheap | Not a security boundary | Second line |
-| Docker Desktop | Easy on Windows | Paid in companies with 250+ employees or $10M+ revenue | Warn in logs |
+| Docker Desktop | Easy on Windows | Paid in companies with 250+ employees or $10M+ revenue | Allowed; licence note in docs |
 | Docker Engine in WSL2 / Podman | Free | More setup | Recommended |
+| Containers switchable off in config | Runs where no runtime exists | Weaker isolation | Allowed; warning at every run start (V2) |
+| Builder with web access | Can read docs, install packages | Opens a prompt-injection channel | **Rejected** (Q7b) |
+| No web; egress = model API only | Closes the injection channel | No package installs inside agent runs | **Chosen** (Q7b) |
+| Dependencies: pre-installed only, new ones → human | Simplest; nothing installs unseen | Jobs block on every new package | Option (Q37) |
+| Dependencies: builder proposes, human approves, driver rebuilds image | Supply-chain check at one point; jobs continue after approval | Rebuild time; one more human step | Option (Q37) |
+| Dependencies: local mirror with package allowlist (devpi, Verdaccio) | No human step for allowlisted packages | Extra service to run and curate | Option (Q37) |
 
 ### 2.9 Monitoring
 | Option | Pros | Cons | Choice |
@@ -263,6 +269,7 @@ Licences are listed only where verified; otherwise "check".
 ---
 
 ## Changelog
+- **2026-12-19 · v0.4:** Container options updated (switch with warning; no web for agents); dependency options for Q37.
 - **2026-12-19 · v0.3:** Approval: `auto_merge` default off, switchable by the human any time. Interview output = issue chosen.
 - **2026-12-19 · v0.2:** Tracker options corrected (Jira possible, several sources designed for); model strategy: stay open, build on demand.
 - **2026-12-19 · v0.1:** Created from the chat of 2026-11-30 → 2026-12-19: theory (6 areas), 14 option tables, open-source components incl. model interchangeability.

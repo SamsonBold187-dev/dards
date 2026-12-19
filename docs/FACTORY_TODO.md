@@ -1,6 +1,6 @@
 # FACTORY_TODO.md — DARDS todo register
 
-> Living register. Version 0.3 · 2026-12-19 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
+> Living register. Version 0.4 · 2026-12-19 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
 > Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
 
 ## Status legend (recommended wording; MoSCoW in brackets)
@@ -38,9 +38,10 @@ Learning and research platform: the main value is understanding how an agentic f
 - transcripts hidden from agents;
 - interview-to-issue flow;
 - decision-time logging;
-- containers for every agent run, with licence note and Docker Desktop warning (Q35).
-
-**Proposed addition (to confirm):** O3, the configuration hash per run. Without it, milestone-1 runs can't later be compared by setup (R1, R5).
+- containers for every agent run (Q35): on by default, the factory run stops if no runtime is available, and switching them off in config gives a warning at every run start;
+- no web for agents except the researcher (Q7b);
+- a way to handle dependencies without agent network (Q37);
+- O3: configuration hash per run, so milestone-1 runs can later be compared by setup (R1, R5).
 
 ## Order of `next` after milestone 1 (proposal)
 1. P5 + P6: human interventions and cost per station (R3, R4). Small; collects data from the first runs.
@@ -70,7 +71,7 @@ Learning and research platform: the main value is understanding how an agentic f
 | C1 | `auto_merge: false` as default; the human may switch it on at any time | Q20 | `factory/config.json` | `must` | — |
 | C2 | Code/security reviewers spec-blind: no `spec.md`, `issue.md` or `build.md`; script-generated diff summary instead | Q19, §3.1 | `.claude/agents/reviewer-code.md`, `reviewer-security.md`, `factory/bin/job` | `must` | — |
 | C3 | Guard: deny Read/Grep/Glob on `transcripts/` for all agents except the orchestrator | Q21 | `factory/bin/guard` | `must` | — |
-| C4 | Container licence note + Docker Desktop warning | Q26 | `docs/container.md`, `fx doctor` | `must` | S1 |
+| C4 | `containers` switch in `factory/config.json` (default on): stop the run if no runtime; warning at every run start when off; licence note in `docs/container.md` | Q26, V2 | `config.json`, `drive`, `fx`, `docs/container.md` | `must` | S1 |
 
 ### C. Intake
 | ID | Todo | Source | Where | Proposed | Depends on |
@@ -86,9 +87,10 @@ Learning and research platform: the main value is understanding how an agentic f
 ### D. Safety and isolation
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| S1 | Containers for every agent run | Q7, Q35 | `drive`, `docs/container.md` | `must` | Q7b (network allowlist) |
+| S1 | Containers for every agent run; egress allowlist = model API only (no web, Q7b); `factory/config.json` mounted read-only | Q7, Q35, Q7b | `drive`, `docs/container.md` | `must` | — |
 | S2 | Researcher, Git-repo MVP (tiered sources) | Q8, Q16, §6.4 | new skill/agent + reports repo | `want` | S1 |
 | S3 | Live / post-run monitor (layers A/B) | §16.4 | `drive`, hooks | `on hold` | Q30 |
+| S4 | Dependencies without agent network | Q37 | image build, `drive` | `must` | Q37 |
 
 ### E. Test integrity
 | ID | Todo | Source | Where | Proposed | Depends on |
@@ -104,7 +106,7 @@ Learning and research platform: the main value is understanding how an agentic f
 |---|---|---|---|---|---|
 | O1 | `fx drive` as the default for unattended runs | §16 | docs, `fx` | `next` | — |
 | O2 | Gateway guard + configurable line: layout file, agent config hash, `mode` (production/replay) | §9.2, R5 | `job`, new `layout.yaml` | `next` | A2 |
-| O3 | Provenance: products + config hash per run | §9.1, R1, R5 | `job` | `next` (proposed: `must`) | A2 |
+| O3 | Provenance: products + config hash per run | §9.1, R1, R5 | `job` | `must` | A2 |
 | O4 | Account-vs-action view: decision records with claims, claim checker, graph view | §6.2 | agents' output files, `job`, dashboard | `next` | A2, O3 |
 | O5 | Guarded delegation + free replay from a UI | Q14, §9.2 | `fx`, dashboard | `want` | O2 |
 
@@ -146,7 +148,7 @@ Learning and research platform: the main value is understanding how an agentic f
 ## Decisions still open
 | Q | Question | Blocks |
 |---|---|---|
-| Q7b | May the builder use the web (docs, package indexes)? | **S1, so milestone 1** |
+| Q37 | Dependencies without agent network: (a) pre-installed only, new ones → BLOCKED for the human; (b) builder edits the dependency file, human approves, driver rebuilds the image; (c) local package mirror with an allowlist | **S4, so milestone 1** |
 | Q13b | Telemetry pipeline details | P4 |
 | Q24 | Job profiles per job type (now part of R5) | O2 |
 | Q25 | Weighting of merged jobs | P2 |
@@ -157,7 +159,7 @@ Learning and research platform: the main value is understanding how an agentic f
 | # | Recorded as | Ask |
 |---|---|---|
 | V1 | Containers for **every** run, incl. interactive `/factory run` | **Confirmed**, in milestone 1 (Q35) |
-| V2 | "Note and log warning" = licence note + Docker Desktop warning; driver refuses to start without a runtime | Correct? **Needed now** (milestone 1) |
+| V2 | "Note and log warning" = licence note + Docker Desktop warning; driver refuses to start without a runtime | **Corrected:** warning at run start when containers are switched off in config; default on, run stops without a runtime |
 | V3 | Sources = own requests + promoted research findings; sweeps not a source | Should `fx sweep` stay as a manual tool? (Q27) |
 | V4 | Intended use: internal use in one company | **Refined:** own learning and research first; company use possible later |
 | V5 | Human approval for every job until KPIs justify auto-merge | **Corrected:** default off; human may switch on any time |
@@ -165,6 +167,7 @@ Learning and research platform: the main value is understanding how an agentic f
 | V7 | Interview produces an issue, the spec writer still writes the spec | **Confirmed** (Q31 resolved) |
 
 ## Changelog
+- **2026-12-19 · v0.4:** Q7b resolved (no web for agents; injection risk). V2 corrected (config switch, warning when off, stop without runtime). O3 moved into milestone 1. New S4 and Q37 (dependencies without network), which now block milestone 1.
 - **2026-12-19 · v0.3:** Research questions R1–R5 agreed (Q36), R5 added by the owner. Containers moved into milestone 1 (Q35); Q7b now blocks it. New items P5, P6. M1, M2, M6 moved to `next` for R5. Proposed order of `next`; O3 proposed for milestone 1.
 - **2026-12-19 · v0.2:** Goal agreed (learning and research platform), milestone 1 and status words agreed. V1, V6, V7 confirmed; V4 refined; V5 corrected (auto-merge switchable any time). Q20b dropped, Q31 resolved; new Q35, Q36.
 - **2026-12-19 · v0.1:** Register created from the design file, the repo (3 open PRs, 2 "not built yet" notes) and the open questions. All statuses proposed.
