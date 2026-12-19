@@ -1,6 +1,6 @@
 # FACTORY_TODO.md — DARDS todo register
 
-> Living register. Version 0.1 · 2026-12-19 · statuses are **proposals to align**, not decisions.
+> Living register. Version 0.2 · 2026-12-19 · goal, milestone 1 and status words **agreed**; other statuses are still proposals.
 > Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
 
 ## Status legend (recommended wording; MoSCoW in brackets)
@@ -15,7 +15,13 @@
 | `on hold` | Waiting for a decision (Qnn) [Won't now] |
 | `done` / `dropped` | Finished / removed |
 
-## Proposed milestone 1 (to align)
+## Project goal (agreed 2026-12-19)
+Learning and research platform: the main value is understanding how an agentic factory behaves; output comes second.
+- Items that produce comparable evidence (bench, replay, provenance, trace view) rank before throughput items.
+- Company-specific items (Jira, InfluxDB/Grafana, several users) stay `on demand`.
+- Order within `next` follows the research questions (Q36).
+
+## Milestone 1 (agreed 2026-12-19)
 "DARDS runs the owner's own issues end to end with the review and approval rules decided so far":
 - open PRs merged;
 - human approval;
@@ -38,7 +44,7 @@
 ### B. Decided config and prompt changes (small)
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| C1 | `auto_merge: false` | Q20 | `factory/config.json` | `must` | — |
+| C1 | `auto_merge: false` as default; the human may switch it on at any time | Q20 | `factory/config.json` | `must` | — |
 | C2 | Code/security reviewers spec-blind: no `spec.md`, `issue.md` or `build.md`; script-generated diff summary instead | Q19, §3.1 | `.claude/agents/reviewer-code.md`, `reviewer-security.md`, `factory/bin/job` | `must` | — |
 | C3 | Guard: deny Read/Grep/Glob on `transcripts/` for all agents except the orchestrator | Q21 | `factory/bin/guard` | `must` | — |
 | C4 | Container licence note + Docker Desktop warning | Q26 | `docs/container.md`, `fx doctor` | `next` | S1 |
@@ -57,7 +63,7 @@
 ### D. Safety and isolation
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| S1 | Containers for every agent run | Q7 | `drive`, `docs/container.md` | `next` (must before untrusted input or unattended runs) | — |
+| S1 | Containers for every agent run | Q7 | `drive`, `docs/container.md` | `next` or `must` (Q35) | — |
 | S2 | Researcher, Git-repo MVP (tiered sources) | Q8, Q16, §6.4 | new skill/agent + reports repo | `want` | S1 |
 | S3 | Live / post-run monitor (layers A/B) | §16.4 | `drive`, hooks | `on hold` | Q30 |
 
@@ -115,23 +121,24 @@
 |---|---|---|
 | Q7b | May the builder use the web (docs, package indexes)? | S1 network allowlist |
 | Q13b | Telemetry pipeline details | P4 |
-| Q20b | KPI evidence to bring back auto-merge | C1 later |
 | Q24 | Job profiles per job type | — |
 | Q25 | Weighting of merged jobs | P2 |
 | Q27 | Keep `fx sweep` as a manual tool? | E5 |
 | Q30 | Monitor layers A/B | S3 |
-| Q31 | Interview output: issue (recommended) or `spec.md` | I1 |
+| Q35 | Containers in milestone 1, or attended runs on own issues without a container until then? | S1, milestone 1 |
+| Q36 | Which research questions should DARDS answer? | order of `next` |
 
 ## Interpretations to verify (possible misunderstandings)
 | # | Recorded as | Ask |
 |---|---|---|
-| V1 | Containers for **every** run, incl. interactive `/factory run` | Every run now, or first for unattended runs and untrusted input? |
+| V1 | Containers for **every** run, incl. interactive `/factory run` | **Confirmed.** Timing open (Q35) |
 | V2 | "Note and log warning" = licence note + Docker Desktop warning; driver refuses to start without a runtime | Correct? |
 | V3 | Sources = own requests + promoted research findings; sweeps not a source | Should `fx sweep` stay as a manual tool? (Q27) |
-| V4 | Intended use: internal use in one company | Personal use first? |
-| V5 | Human approval for every job until KPIs justify auto-merge | Correct? |
-| V6 | Reviewers split: code/security spec-blind, UX/UI see the spec | Correct? |
-| V7 | Interview produces an issue, the spec writer still writes the spec | Q31 |
+| V4 | Intended use: internal use in one company | **Refined:** own learning and research first; company use possible later |
+| V5 | Human approval for every job until KPIs justify auto-merge | **Corrected:** default off; human may switch on any time |
+| V6 | Reviewers split: code/security spec-blind, UX/UI see the spec | **Confirmed** |
+| V7 | Interview produces an issue, the spec writer still writes the spec | **Confirmed** (Q31 resolved) |
 
 ## Changelog
+- **2026-12-19 · v0.2:** Goal agreed (learning and research platform), milestone 1 and status words agreed. V1, V6, V7 confirmed; V4 refined; V5 corrected (auto-merge switchable any time). Q20b dropped, Q31 resolved; new Q35, Q36.
 - **2026-12-19 · v0.1:** Register created from the design file, the repo (3 open PRs, 2 "not built yet" notes) and the open questions. All statuses proposed.

@@ -1,6 +1,6 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.7 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.8 · last updated 2026-12-19 · see Changelog at the end.
 > Companion files: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs) · `docs/FACTORY_TODO.md` (todo register with statuses).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
@@ -11,7 +11,7 @@
 - **[PROPOSED]**: default design. Use it, but flag any step that depends on it in your plan.
 - **[OPEN]**: do not assume an answer. Ask the human before implementing anything that depends on it.
 - Confidence tags (high / medium / low) describe the evidence. "(synthesis)" marks a design rule that comes from the discussion, not from an external source.
-- §12 maps the owner's original notes to this design. §13 lists the open questions. §14 compares this design with DARDS. §15 records background Q&A behind decisions. §16 explains orchestration (DARDS today, theory, other frameworks, the monitor design). §17 lists the open todos for model interchangeability.
+- §12 maps the owner's original notes to this design. §13 lists the open questions. §14 compares this design with DARDS. §15 records background Q&A behind decisions. §16 explains orchestration (DARDS today, theory, other frameworks, the monitor design). §17 lists the open todos for model interchangeability. Statuses and milestones of all todos live in `docs/FACTORY_TODO.md`.
 - When implementing, extend DARDS's existing mechanism (named in §14) instead of building a parallel one. Treat every row marked **conflict** as needing a human decision first.
 
 ---
@@ -20,11 +20,17 @@
 
 Automate individual steps of software development, partly or fully, in a production line. Agents do the work; humans steer intent, priority and acceptance.
 
+- **[DECIDED 2026-12-19] Primary goal for the coming months: a learning and research platform.** The main value is understanding how an agentic factory behaves; delivered output comes second. Consequences:
+  - every run records the data needed to compare and explain it (provenance, decision time, account vs. action);
+  - items that produce comparable evidence (bench, stage replay, trace view) rank above throughput items;
+  - company-specific items (Jira, InfluxDB/Grafana, several users) stay on demand.
+- **[DECIDED 2026-12-19] Milestone 1** and the status of every todo: see `docs/FACTORY_TODO.md`.
+
 - **[DECIDED]** No custom agent harness. Use existing runtimes inside the factory (Claude Code / Agent SDK today).
 - **[DECIDED 2026-12-19] Stay open to any model and harness.** The factory must remain usable for different use cases with any model (cloud or local, open-weight included) or harness. This is a design constraint, not a blocker: adapters are built when a use case needs them (§17), and new code adds no avoidable coupling to one model or harness.
 - **[DECIDED]** Design task intake first, before sizing the other parts.
 - **[DECIDED]** Implementation basis is DARDS (Python, Claude-Code-native, local-first). Mastra Factory was considered; see §15.2.
-- **[DECIDED]** Intended use: internal use in one company, not distribution (GPLv3 is fine for that; not legal advice).
+- **[DECIDED, refined 2026-12-19]** Intended use: the owner's learning and research first; internal use in one company stays possible later. No distribution planned (GPLv3 is fine for both; not legal advice).
 
 ## 2. Core principles
 
@@ -69,7 +75,7 @@ Automate individual steps of software development, partly or fully, in a product
 | Review: UX, UI | agent | diff, CI results, **spec** | review file | **[DECIDED]** Sees the spec. Can only block |
 | Comparison (trial) | agent, **no tools** | spec + code reviewer's behavior description | mismatch flags | **[DECIDED]** Trial in `fx bench` first; never approves |
 | Evaluator | agent | running software, holdout scenarios | satisfaction score | **[PROPOSED]**; not in DARDS yet |
-| Approve | **human** (for now) | everything above | merge decision | **[DECIDED]** `auto_merge: false`. Loosen later only on KPI evidence (§8.1, Q20) |
+| Approve | **human** (for now) | everything above | merge decision | **[DECIDED, corrected 2026-12-19]** `auto_merge: false` by default. The human may switch it on at any time; KPIs inform that choice but don't gate it (§8.1, Q20) |
 | Merge | **deterministic** | approval | merge into `main` | DARDS `job merge`: syncs, re-runs the gate, merges |
 
 **[DECIDED 2026-12-19] `build.md` and the spec-blind reviewers.** No deterministic step needs the spec-blind reviewers to read `build.md`. Who reads it today:
@@ -250,7 +256,7 @@ Two more modes:
 - `/interview <ref>` enriches an existing issue or ticket and posts the Q&A as a comment through the tracker.
 - Terminal answers to an intake `NEEDS-INFO` stay possible through `fx answer`.
 
-**Output is the issue, not `spec.md` [PROPOSED → Q31].** "Full first spec" here means a complete *requirements* spec: what and why, plus acceptance criteria. The technical `spec.md` and its black-box tests stay with the spec writer, for three reasons:
+**Output is the issue, not `spec.md` [DECIDED 2026-12-19, Q31].** "Full first spec" here means a complete *requirements* spec: what and why, plus acceptance criteria. The technical `spec.md` and its black-box tests stay with the spec writer, for three reasons:
 1. the test author stays independent of the person writing the requirements;
 2. intake still rates risk and surfaces, which drive routing;
 3. the sealed spec chain (spec → tests run on the base → build) stays intact.
@@ -423,7 +429,7 @@ Mutation testing doesn't replace a holdout: it measures whether tests would noti
   - Cost: cost per weighted job.
   - Entropy: ratchet trend.
   - Honesty: claim-mismatch rate.
-- **Auto-merge criteria (Q20):** define the KPI evidence needed before `auto_merge` returns for low risk. Example: N consecutive low-risk jobs with no escaped defect and no human change at approval.
+- **Auto-merge evidence (Q20, informative only):** the dashboard shows evidence the human can use when deciding to switch `auto_merge` on, e.g. N consecutive low-risk jobs with no escaped defect and no human change at approval. It is not a gate: the human may switch at any time.
 - **How to use them:** pair every throughput KPI with a quality counter-metric (Goodhart); measure a baseline first; use control charts, not targets.
 
 ### 8.2 Factory eval [DECIDED: later; Harbor kept as an option]
@@ -494,7 +500,7 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-18 | No Windows software is built; Harbor's container requirement is no constraint | DECIDED |
 | 2026-12-18 | Implementation basis: DARDS | DECIDED |
 | 2026-12-18 | Reviewers split by lens: code/security spec-blind, UX/UI see the spec (Q19) | DECIDED |
-| 2026-12-18 | Human approves; `auto_merge` off until KPIs justify loosening (Q20) | DECIDED |
+| 2026-12-18 | ~~Human approves; `auto_merge` off until KPIs justify loosening (Q20)~~ | SUPERSEDED (misread) |
 | 2026-12-18 | Transcripts readable by the orchestrator only (Q21) | DECIDED |
 | 2026-12-18 | Builder sees acceptance tests; holdout = hidden random inputs with a secret seed (Q23) | DECIDED |
 | 2026-12-18 | Sources: owner's requests + promoted research findings (Q1) | DECIDED |
@@ -528,6 +534,11 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | Stream control / auto-queue only if a dark factory is planned; not now (Q29) | DECIDED |
 | 2026-12-19 | Goal: interchangeable models incl. local open-weight models; todos in §17 | DECIDED (goal) |
 | 2026-12-19 | Companion knowledge file `docs/FACTORY_KNOWLEDGE.md` | DECIDED |
+| 2026-12-19 | Primary goal: learning and research platform; output second; company use possible later (§1) | DECIDED |
+| 2026-12-19 | `auto_merge` default off; the human may switch it on at any time; KPIs inform, don't gate (Q20, corrected; Q20b dropped) | DECIDED |
+| 2026-12-19 | Interview output is an issue; the spec writer still writes `spec.md` (Q31) | DECIDED |
+| 2026-12-19 | Todo register `docs/FACTORY_TODO.md` with statuses in review / must / next / want / on demand / on hold / done / dropped; milestone 1 as listed there | DECIDED |
+| 2026-12-19 | Confirmed on re-check: containers for every run (Q7), reviewers split by lens (Q19) | DECIDED |
 
 ## 12. Owner notes → design (check of 2026-12-18)
 
@@ -560,14 +571,16 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 - **Q6 (later):** when to start the factory eval, and whether Harbor joins `fx bench` for end-to-end runs (§15.1).
 - **Q7b:** may the builder use the web (docs, package indexes)? This affects the lethal trifecta and the container network allowlist.
 - **Q13b:** which telemetry pipeline: Claude Code OTel → Telegraf → InfluxDB, or DARDS writing metrics itself? Is Loki available in the company's Grafana?
-- **Q20b:** which KPI evidence brings back `auto_merge` for low risk?
+- ~~Q20b Auto-merge evidence~~ **Dropped 2026-12-19:** the human may switch `auto_merge` on at any time; KPIs only inform (§8.1).
 - **Q24 Job profiles:** should DARDS get per-type profiles (bugfix / feature / refactor / docs) that add or skip stations? Rule: never skip gate or acceptance tests for code changes.
 - **Q25 Weighting:** how to weight merged jobs (risk tier, number of acceptance criteria, both)? Never lines of code.
 - ~~Q26 Container runtime~~ **Resolved 2026-12-19:** any runtime, with a licence note and log warning (§6.3).
 - ~~Q28 Several trackers~~ **Resolved 2026-12-19 (corrected):** Jira is possible but not certain; if it comes, it probably runs alongside interview-created issues, so the design supports several sources (§5.6 row 5).
 - ~~Q29 Auto-queue~~ **Resolved 2026-12-19:** configurable later if a dark factory is ever planned; not now (default manual).
 - **Q30 Live monitor:** adopt the per-tool-call prompt-hook monitor (§16.4), only the post-run directive check, or both? This decides cost and latency per tool call.
-- **Q31 Interview output:** a complete issue (recommended; spec writer stays independent) or a `spec.md` directly?
+- ~~Q31 Interview output~~ **Resolved 2026-12-19:** a complete issue; the spec writer stays independent and writes `spec.md`.
+- **Q35 Containers in milestone 1:** containers on every run is confirmed (Q7), but milestone 1 doesn't include them. Add them to milestone 1, or allow attended runs on the owner's own issues without a container until then?
+- **Q36 Research questions:** which questions should DARDS answer as a research platform? They decide what gets measured and the order of the `next` items.
 - **Q32 Model strategy (deferred until a use case needs it):** S1, S2 or S3 (§17.2)? Decided per use case.
 - **Q33 First stations on other models (deferred):** chosen per use case; lower-stakes candidates are the low-risk code reviewer and the sweeper.
 - ~~Q34 Local hardware~~ **Dropped 2026-12-19.**
@@ -859,6 +872,13 @@ Where Claude-specific features clearly win (e.g. prompt hooks for a quick live m
 - Claude Code headless / subagents / workflows: https://code.claude.com/docs/en/headless.md · https://code.claude.com/docs/en/sub-agents.md · https://code.claude.com/docs/en/workflows.md
 
 ## Changelog
+
+- **2026-12-19 · v0.8:**
+  - Goal realigned: learning and research platform first (§1); company use possible later.
+  - Q20 corrected: `auto_merge` default off, and the human may switch it on any time; Q20b dropped.
+  - Q31 resolved (issue). Q7 and Q19 confirmed on re-check.
+  - Statuses and milestone 1 moved to the new `docs/FACTORY_TODO.md`.
+  - New open questions Q35 (containers in milestone 1) and Q36 (research questions).
 
 - **2026-12-19 · v0.7:**
   - Q28 corrected: Jira is only a possible source and probably not the only one, so the design supports several sources.

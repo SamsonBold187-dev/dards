@@ -1,6 +1,6 @@
 # FACTORY_KNOWLEDGE.md — Theory, options and alternatives for DARDS
 
-> Living reference. Version 0.2 · last updated 2026-12-19 · see Changelog at the end.
+> Living reference. Version 0.3 · last updated 2026-12-19 · see Changelog at the end.
 > Decisions live in `docs/FACTORY_DESIGN.md`; this file explains the *why* and the *alternatives*. References like "Design §7" point there.
 > Confidence: **high** = established/primary source; **medium** = practitioner source or own synthesis; **low** = single report or unverified.
 
@@ -89,8 +89,8 @@ Each table lists the options, trade-offs and the current choice.
 ### 2.2 Approval
 | Option | Pros | Cons | Choice |
 |---|---|---|---|
-| Human always | Safest; builds trust data | Human becomes the bottleneck | **Now** (Q20) |
-| Agent approver, auto-merge low/medium | Throughput | Rubber-stamp risk | Later, on KPI evidence |
+| Human always | Safest; builds trust data | Human becomes the bottleneck | **Default** (Q20) |
+| Agent approver, auto-merge low/medium | Throughput | Rubber-stamp risk | Human may switch on any time; KPIs inform, don't gate |
 | Human for medium + high | Middle ground | Needs a reliable risk rating | Option |
 
 ### 2.3 Reviewer inputs
@@ -121,7 +121,7 @@ Each table lists the options, trade-offs and the current choice.
 | Terminal `fx answer` | Simple | One question at a time; terminal only | Kept |
 | Live `/interview` session | Ranked questions, repo-aware, full issue | Needs a human present | **Chosen** (Design §5.2) |
 | Interview inside the intake agent | One step fewer | Mixes author and gatekeeper; no four-eyes | **Rejected** (Design §5.7) |
-| Output = issue | Spec writer stays independent | Two steps | Recommended (Q31) |
+| Output = issue | Spec writer stays independent | Two steps | **Chosen** (Q31) |
 | Output = `spec.md` | Faster | Skips intake risk rating and independent test author | — |
 
 ### 2.7 Intake sources and stream control
@@ -263,5 +263,6 @@ Licences are listed only where verified; otherwise "check".
 ---
 
 ## Changelog
+- **2026-12-19 · v0.3:** Approval: `auto_merge` default off, switchable by the human any time. Interview output = issue chosen.
 - **2026-12-19 · v0.2:** Tracker options corrected (Jira possible, several sources designed for); model strategy: stay open, build on demand.
 - **2026-12-19 · v0.1:** Created from the chat of 2026-11-30 → 2026-12-19: theory (6 areas), 14 option tables, open-source components incl. model interchangeability.
