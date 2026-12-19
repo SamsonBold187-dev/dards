@@ -1,6 +1,6 @@
 # FACTORY_TODO.md — DARDS todo register
 
-> Living register. Version 0.2 · 2026-12-19 · goal, milestone 1 and status words **agreed**; other statuses are still proposals.
+> Living register. Version 0.3 · 2026-12-19 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
 > Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
 
 ## Status legend (recommended wording; MoSCoW in brackets)
@@ -19,7 +19,16 @@
 Learning and research platform: the main value is understanding how an agentic factory behaves; output comes second.
 - Items that produce comparable evidence (bench, replay, provenance, trace view) rank before throughput items.
 - Company-specific items (Jira, InfluxDB/Grafana, several users) stay `on demand`.
-- Order within `next` follows the research questions (Q36).
+- Order within `next` follows the research questions below.
+
+## Research questions (agreed 2026-12-19, Q36)
+| ID | Question | Evidence (what gets measured) | Main items |
+|---|---|---|---|
+| R1 | Which agent setup works best? | First-pass yield, rounds, escaped defects, cost per weighted job, per configuration | O3, E1, E2, E3 |
+| R2 | Do guardrails actually hold? | Claim-mismatch rate, hidden-input failures, mutation score, guard denials, escaped defects | I3, S1, T1–T3, O4, S3 |
+| R3 | Where are humans really needed? | Decision time, what the human changes at approval, needs-human reasons | P1, P5 |
+| R4 | What does it cost? | Tokens and cost per job and per station | P6, M7 |
+| R5 | How to build agentic software from interchangeable, configurable parts, tested in the full factory? | Same job run with one part swapped (model, agent, station, harness); results compared | O2, Q24, M1, M2, M6, E2 |
 
 ## Milestone 1 (agreed 2026-12-19)
 "DARDS runs the owner's own issues end to end with the review and approval rules decided so far":
@@ -28,7 +37,21 @@ Learning and research platform: the main value is understanding how an agentic f
 - spec-blind code and security reviewers;
 - transcripts hidden from agents;
 - interview-to-issue flow;
-- decision-time logging.
+- decision-time logging;
+- containers for every agent run, with licence note and Docker Desktop warning (Q35).
+
+**Proposed addition (to confirm):** O3, the configuration hash per run. Without it, milestone-1 runs can't later be compared by setup (R1, R5).
+
+## Order of `next` after milestone 1 (proposal)
+1. P5 + P6: human interventions and cost per station (R3, R4). Small; collects data from the first runs.
+2. O1: `fx drive` as the default for unattended runs (needed by E1).
+3. E1: `fx bench run` (R1).
+4. O2 + Q24: layout file and job profiles, so the line is configured, not coded (R5).
+5. M1 + M2 + M6: runner interface, model tiers, normalized event log (R5).
+6. E2: stage replay with one part swapped (R1, R5).
+7. O4: account-vs-action view and claim checker (R2).
+8. T1 + T2: hidden random inputs, mutation testing (R2).
+9. I4: sanitizer.
 
 ## Register
 
@@ -47,7 +70,7 @@ Learning and research platform: the main value is understanding how an agentic f
 | C1 | `auto_merge: false` as default; the human may switch it on at any time | Q20 | `factory/config.json` | `must` | — |
 | C2 | Code/security reviewers spec-blind: no `spec.md`, `issue.md` or `build.md`; script-generated diff summary instead | Q19, §3.1 | `.claude/agents/reviewer-code.md`, `reviewer-security.md`, `factory/bin/job` | `must` | — |
 | C3 | Guard: deny Read/Grep/Glob on `transcripts/` for all agents except the orchestrator | Q21 | `factory/bin/guard` | `must` | — |
-| C4 | Container licence note + Docker Desktop warning | Q26 | `docs/container.md`, `fx doctor` | `next` | S1 |
+| C4 | Container licence note + Docker Desktop warning | Q26 | `docs/container.md`, `fx doctor` | `must` | S1 |
 
 ### C. Intake
 | ID | Todo | Source | Where | Proposed | Depends on |
@@ -63,7 +86,7 @@ Learning and research platform: the main value is understanding how an agentic f
 ### D. Safety and isolation
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| S1 | Containers for every agent run | Q7 | `drive`, `docs/container.md` | `next` or `must` (Q35) | — |
+| S1 | Containers for every agent run | Q7, Q35 | `drive`, `docs/container.md` | `must` | Q7b (network allowlist) |
 | S2 | Researcher, Git-repo MVP (tiered sources) | Q8, Q16, §6.4 | new skill/agent + reports repo | `want` | S1 |
 | S3 | Live / post-run monitor (layers A/B) | §16.4 | `drive`, hooks | `on hold` | Q30 |
 
@@ -80,8 +103,8 @@ Learning and research platform: the main value is understanding how an agentic f
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
 | O1 | `fx drive` as the default for unattended runs | §16 | docs, `fx` | `next` | — |
-| O2 | Gateway guard: layout file, agent config hash, `mode` (production/replay) | §9.2 | `job`, new `layout.yaml` | `next` | A2 |
-| O3 | Provenance: products + config hash per run | §9.1 | `job` | `next` | A2 |
+| O2 | Gateway guard + configurable line: layout file, agent config hash, `mode` (production/replay) | §9.2, R5 | `job`, new `layout.yaml` | `next` | A2 |
+| O3 | Provenance: products + config hash per run | §9.1, R1, R5 | `job` | `next` (proposed: `must`) | A2 |
 | O4 | Account-vs-action view: decision records with claims, claim checker, graph view | §6.2 | agents' output files, `job`, dashboard | `next` | A2, O3 |
 | O5 | Guarded delegation + free replay from a UI | Q14, §9.2 | `fx`, dashboard | `want` | O2 |
 
@@ -109,30 +132,32 @@ Learning and research platform: the main value is understanding how an agentic f
 | P2 | Weighted north star | Q2, Q25 | dashboard | `on hold` | Q25 |
 | P3 | KPI extensions (DORA, mutation score, claim-mismatch rate) | §8.1 | dashboard | `want` | T2, O4 |
 | P4 | Metrics export to InfluxDB/Grafana | Q13b | exporter | `on demand` | company use case |
+| P5 | Record each human intervention: approve unchanged / change / reject, answered question, needs-human reason | R3 | `job` events, dashboard | `next` | P1 |
+| P6 | Cost and tokens per station, not only per job (today `job` sums all of a job's transcripts) | R4 | `job`, dashboard | `next` | — |
 
 ### J. Openness to any model or harness
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| M1–M15 | Runner interface, model tiers, neutral agent definitions, … | §17.3 | `drive`, `config.json`, agents | `on demand` | a use case |
+| M1, M2, M6 | Runner interface, model tiers, normalized event log | §17.3, R5 | `drive`, `config.json`, `job` | `next` | — |
+| M7 | Usage per runner instead of Claude's transcript format | §17.3, R4 | `job` | `want` | M1, P6 |
+| M3–M5, M8–M15 | Neutral agent definitions, tool mapping, guard portability, output contract, model-swap gate, local inference, … | §17.3 | various | `on demand` | a use case or R5 experiment |
 | M-rule | "No new avoidable coupling" for new code | §17.4 | all new code | `active rule` | — |
 
 ## Decisions still open
 | Q | Question | Blocks |
 |---|---|---|
-| Q7b | May the builder use the web (docs, package indexes)? | S1 network allowlist |
+| Q7b | May the builder use the web (docs, package indexes)? | **S1, so milestone 1** |
 | Q13b | Telemetry pipeline details | P4 |
-| Q24 | Job profiles per job type | — |
+| Q24 | Job profiles per job type (now part of R5) | O2 |
 | Q25 | Weighting of merged jobs | P2 |
 | Q27 | Keep `fx sweep` as a manual tool? | E5 |
 | Q30 | Monitor layers A/B | S3 |
-| Q35 | Containers in milestone 1, or attended runs on own issues without a container until then? | S1, milestone 1 |
-| Q36 | Which research questions should DARDS answer? | order of `next` |
 
 ## Interpretations to verify (possible misunderstandings)
 | # | Recorded as | Ask |
 |---|---|---|
-| V1 | Containers for **every** run, incl. interactive `/factory run` | **Confirmed.** Timing open (Q35) |
-| V2 | "Note and log warning" = licence note + Docker Desktop warning; driver refuses to start without a runtime | Correct? |
+| V1 | Containers for **every** run, incl. interactive `/factory run` | **Confirmed**, in milestone 1 (Q35) |
+| V2 | "Note and log warning" = licence note + Docker Desktop warning; driver refuses to start without a runtime | Correct? **Needed now** (milestone 1) |
 | V3 | Sources = own requests + promoted research findings; sweeps not a source | Should `fx sweep` stay as a manual tool? (Q27) |
 | V4 | Intended use: internal use in one company | **Refined:** own learning and research first; company use possible later |
 | V5 | Human approval for every job until KPIs justify auto-merge | **Corrected:** default off; human may switch on any time |
@@ -140,5 +165,6 @@ Learning and research platform: the main value is understanding how an agentic f
 | V7 | Interview produces an issue, the spec writer still writes the spec | **Confirmed** (Q31 resolved) |
 
 ## Changelog
+- **2026-12-19 · v0.3:** Research questions R1–R5 agreed (Q36), R5 added by the owner. Containers moved into milestone 1 (Q35); Q7b now blocks it. New items P5, P6. M1, M2, M6 moved to `next` for R5. Proposed order of `next`; O3 proposed for milestone 1.
 - **2026-12-19 · v0.2:** Goal agreed (learning and research platform), milestone 1 and status words agreed. V1, V6, V7 confirmed; V4 refined; V5 corrected (auto-merge switchable any time). Q20b dropped, Q31 resolved; new Q35, Q36.
 - **2026-12-19 · v0.1:** Register created from the design file, the repo (3 open PRs, 2 "not built yet" notes) and the open questions. All statuses proposed.

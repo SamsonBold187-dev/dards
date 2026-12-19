@@ -1,6 +1,6 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.8 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.9 · last updated 2026-12-19 · see Changelog at the end.
 > Companion files: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs) · `docs/FACTORY_TODO.md` (todo register with statuses).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
@@ -24,6 +24,13 @@ Automate individual steps of software development, partly or fully, in a product
   - every run records the data needed to compare and explain it (provenance, decision time, account vs. action);
   - items that produce comparable evidence (bench, stage replay, trace view) rank above throughput items;
   - company-specific items (Jira, InfluxDB/Grafana, several users) stay on demand.
+- **[DECIDED 2026-12-19] Research questions (Q36):**
+  - R1 Which agent setup works best?
+  - R2 Do guardrails actually hold?
+  - R3 Where are humans really needed?
+  - R4 What does it cost?
+  - R5 How to build agentic software from interchangeable, configurable parts (models, agents, stations, harnesses), tested in the full factory context?
+  Evidence per question and the items behind them: `docs/FACTORY_TODO.md`.
 - **[DECIDED 2026-12-19] Milestone 1** and the status of every todo: see `docs/FACTORY_TODO.md`.
 
 - **[DECIDED]** No custom agent harness. Use existing runtimes inside the factory (Claude Code / Agent SDK today).
@@ -539,6 +546,9 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | Interview output is an issue; the spec writer still writes `spec.md` (Q31) | DECIDED |
 | 2026-12-19 | Todo register `docs/FACTORY_TODO.md` with statuses in review / must / next / want / on demand / on hold / done / dropped; milestone 1 as listed there | DECIDED |
 | 2026-12-19 | Confirmed on re-check: containers for every run (Q7), reviewers split by lens (Q19) | DECIDED |
+| 2026-12-19 | Containers are part of milestone 1 (Q35) | DECIDED |
+| 2026-12-19 | Research questions R1–R5; R5 (interchangeable, configurable parts) added by the owner (Q36) | DECIDED |
+| 2026-12-19 | M1, M2, M6 scheduled as `next` because R5 is a use case for §17 | PROPOSED |
 
 ## 12. Owner notes → design (check of 2026-12-18)
 
@@ -569,7 +579,7 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 
 **Still open:**
 - **Q6 (later):** when to start the factory eval, and whether Harbor joins `fx bench` for end-to-end runs (§15.1).
-- **Q7b:** may the builder use the web (docs, package indexes)? This affects the lethal trifecta and the container network allowlist.
+- **Q7b:** may the builder use the web (docs, package indexes)? This affects the lethal trifecta and the container network allowlist. **Now blocks milestone 1**, since containers are part of it (Q35).
 - **Q13b:** which telemetry pipeline: Claude Code OTel → Telegraf → InfluxDB, or DARDS writing metrics itself? Is Loki available in the company's Grafana?
 - ~~Q20b Auto-merge evidence~~ **Dropped 2026-12-19:** the human may switch `auto_merge` on at any time; KPIs only inform (§8.1).
 - **Q24 Job profiles:** should DARDS get per-type profiles (bugfix / feature / refactor / docs) that add or skip stations? Rule: never skip gate or acceptance tests for code changes.
@@ -579,8 +589,8 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 - ~~Q29 Auto-queue~~ **Resolved 2026-12-19:** configurable later if a dark factory is ever planned; not now (default manual).
 - **Q30 Live monitor:** adopt the per-tool-call prompt-hook monitor (§16.4), only the post-run directive check, or both? This decides cost and latency per tool call.
 - ~~Q31 Interview output~~ **Resolved 2026-12-19:** a complete issue; the spec writer stays independent and writes `spec.md`.
-- **Q35 Containers in milestone 1:** containers on every run is confirmed (Q7), but milestone 1 doesn't include them. Add them to milestone 1, or allow attended runs on the owner's own issues without a container until then?
-- **Q36 Research questions:** which questions should DARDS answer as a research platform? They decide what gets measured and the order of the `next` items.
+- ~~Q35 Containers in milestone 1~~ **Resolved 2026-12-19:** yes; no agent run outside a container from the start.
+- ~~Q36 Research questions~~ **Resolved 2026-12-19:** R1–R5 (§1).
 - **Q32 Model strategy (deferred until a use case needs it):** S1, S2 or S3 (§17.2)? Decided per use case.
 - **Q33 First stations on other models (deferred):** chosen per use case; lower-stakes candidates are the low-risk code reviewer and the sweeper.
 - ~~Q34 Local hardware~~ **Dropped 2026-12-19.**
@@ -817,6 +827,8 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 
 All M-todos are **on demand**: start with the ones a concrete use case needs. M1 (runner interface) and M2 (model tiers) unlock most of the others.
 
+**Update 2026-12-19:** research question R5 (interchangeable, configurable parts) counts as such a use case. M1, M2 and M6 are therefore scheduled as `next`; the rest stay on demand or serve as R5 experiments (`docs/FACTORY_TODO.md`).
+
 ### 17.4 Rule for new code until then [DECIDED]
 When adding something now, prefer the neutral option whenever it costs about the same:
 
@@ -873,6 +885,10 @@ Where Claude-specific features clearly win (e.g. prompt hooks for a quick live m
 
 ## Changelog
 
+- **2026-12-19 · v0.9:**
+  - Research questions R1–R5 recorded in §1 (Q36).
+  - Containers moved into milestone 1 (Q35); Q7b now blocks milestone 1.
+  - §17.3: M1, M2, M6 scheduled for R5.
 - **2026-12-19 · v0.8:**
   - Goal realigned: learning and research platform first (§1); company use possible later.
   - Q20 corrected: `auto_merge` default off, and the human may switch it on any time; Q20b dropped.
