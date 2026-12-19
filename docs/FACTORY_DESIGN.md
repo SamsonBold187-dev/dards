@@ -1,6 +1,7 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.5 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.6 · last updated 2026-12-19 · see Changelog at the end.
+> Companion file: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
 
@@ -10,7 +11,7 @@
 - **[PROPOSED]**: default design. Use it, but flag any step that depends on it in your plan.
 - **[OPEN]**: do not assume an answer. Ask the human before implementing anything that depends on it.
 - Confidence tags (high / medium / low) describe the evidence. "(synthesis)" marks a design rule that comes from the discussion, not from an external source.
-- §12 maps the owner's original notes to this design. §13 lists the open questions. §14 compares this design with DARDS. §15 records background Q&A behind decisions. §16 explains orchestration (DARDS today, theory, other frameworks, the monitor design).
+- §12 maps the owner's original notes to this design. §13 lists the open questions. §14 compares this design with DARDS. §15 records background Q&A behind decisions. §16 explains orchestration (DARDS today, theory, other frameworks, the monitor design). §17 lists the open todos for model interchangeability.
 - When implementing, extend DARDS's existing mechanism (named in §14) instead of building a parallel one. Treat every row marked **conflict** as needing a human decision first.
 
 ---
@@ -254,6 +255,8 @@ Two more modes:
 
 Headless runs can't ask questions, so the interview always happens before the job enters the line.
 
+**[DECIDED 2026-12-19] The interview is independent of the intake agent.** The interviewer works on the author's side: it helps the human write the issue. Intake works on the factory's side: it decides whether an issue enters the line. Keeping them apart is separation of duties (four-eyes principle): whoever helped write the ticket doesn't accept it. The guard between them is §5.7.
+
 ### 5.3 Sanitizing, readiness and freezing [PROPOSED]
 1. A deterministic sanitizer strips invisible Unicode, zero-width characters, HTML comments and hidden markup.
 2. The owner sees the plain-text issue (what the agents will read) before queueing.
@@ -286,10 +289,10 @@ Every issue, label, comment and close already goes through this interface, so th
 | 2 | Convert Jira's rich text (Atlassian Document Format) to Markdown, then run the **sanitizer** (§5.3) | Issue text reaches agents only as quoted data |
 | 3 | Credentials only in the deterministic job script, never in agent containers; container egress allowlist excludes the Jira host | Agents must not hold ticket-system credentials (lethal trifecta) |
 | 4 | **Trust check on the label:** `queued()` accepts a ticket only if the queue label was added by an allowlisted user (from the ticket's change history). `edited_after_label` already freezes the text | In DARDS "whoever can label an issue can queue work" |
-| 5 | **Several trackers at once** (local files from `/interview` + Jira): `tracker` becomes a list, refs get a namespace (`files:12`, `jira:PROJ-123`) and job ids stay unique **[OPEN → Q28]** | Today `tracker` is one value |
+| 5 | ~~Several trackers at once~~ **Not needed (Q28):** one tracker per installation. Files today, Jira later, and `/interview` creates issues in whichever is configured | — |
 | 6 | Source fields in `job.json` / provenance: system, key, URL, fetched-at, content hash | Traceability |
 
-**Stream control (dark factory)**, as a `sources` section in `config.json` per tracker:
+**Stream control (dark factory) [DECIDED: configurable later, not now (Q29)].** Default is `manual`, and nothing auto-queues. Build the settings below only if a dark factory is planned; a `sources` section in `config.json` per tracker:
 
 | Setting | Effect |
 |---|---|
@@ -306,6 +309,25 @@ Every issue, label, comment and close already goes through this interface, so th
 - `./fx pull <ref>` imports a ticket without running it.
 
 **Polling, not webhooks.** DARDS runs locally; `job queue` already polls. Webhooks would need an inbound endpoint.
+
+### 5.7 Guard between interviewer and intake [PROPOSED]
+**Threat model.**
+- The interviewer reads the repo and whatever the human pastes (emails, web text, logs), so its output can carry injected instructions.
+- It is also biased toward "this ticket is ready", because it wrote it.
+- Intake must judge the issue as if a stranger had written it.
+
+| # | Guard | Mechanism | Stops |
+|---|---|---|---|
+| G1 | **Artifact-only handoff** | Only the issue (via the tracker) crosses. No interview transcript, no hints addressed to intake | Injection or bias travelling in the interview context |
+| G2 | **Human approval + label** | The interviewer can't queue: the guard blocks `job label` / `fx queue` for the interviewer role. The human approves the plain text and labels | Interviewer pushing its own ticket into the line |
+| G3 | **Sanitizer** | Same deterministic sanitizer as every issue (§5.3) | Hidden text from pasted content |
+| G4 | **Provenance front matter** | `source: interview`, session id, `approved_by`, `approved_at`, content hash; frozen once labelled (`edited_after_label` exists) | Silent edits after approval |
+| G5 | **No self-certification** | Intake ignores the issue's own readiness ticks; a deterministic check recomputes readiness (numbered criteria present, scope section present, no open question). Intake re-judges | Interviewer marking its own work as ready |
+| G6 | **Narrow write scope** | Interviewer role: read-only repo, plus `job new-issue` and `job comment` only; no access to `factory/jobs/`, specs or code | Interviewer touching state |
+| G7 | **Model diversity** (optional) | Intake runs fresh with its own prompt, preferably on a different model than the interviewer | Shared blind spots |
+| G8 | **No closed loop** | When intake answers NEEDS-INFO, the question goes to the **human** (tracker comment). The human may rerun `/interview <ref>`, but the interviewer never answers intake on its own | Two agents negotiating a ticket into the line without a human |
+
+G2 and G8 carry most of the weight. G1, G3, G4 and G6 are cheap and deterministic. (synthesis, medium)
 
 ## 6. Human-in-the-loop and observability
 
@@ -496,6 +518,11 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | Interview: a prompt starts `/interview` and produces a complete issue through the tracker | DECIDED (goal); output format Q31 |
 | 2026-12-19 | External trusted intake sources (e.g. Jira) via DARDS's tracker interface; configurable stream + manual trigger per ticket | DECIDED (goal); details Q28, Q29 |
 | 2026-12-19 | Design file lives in DARDS at `docs/FACTORY_DESIGN.md` on its own branch | DECIDED |
+| 2026-12-19 | Interview independent of the intake agent; guard between them (§5.7) | DECIDED (guard design PROPOSED) |
+| 2026-12-19 | Jira is the only future tracker; one tracker per installation (Q28) | DECIDED |
+| 2026-12-19 | Stream control / auto-queue only if a dark factory is planned; not now (Q29) | DECIDED |
+| 2026-12-19 | Goal: interchangeable models incl. local open-weight models; todos in §17 | DECIDED (goal) |
+| 2026-12-19 | Companion knowledge file `docs/FACTORY_KNOWLEDGE.md` | DECIDED |
 
 ## 12. Owner notes → design (check of 2026-12-18)
 
@@ -532,10 +559,13 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 - **Q24 Job profiles:** should DARDS get per-type profiles (bugfix / feature / refactor / docs) that add or skip stations? Rule: never skip gate or acceptance tests for code changes.
 - **Q25 Weighting:** how to weight merged jobs (risk tier, number of acceptance criteria, both)? Never lines of code.
 - ~~Q26 Container runtime~~ **Resolved 2026-12-19:** any runtime, with a licence note and log warning (§6.3).
-- **Q28 Several trackers at once:** local files (from `/interview`) and Jira side by side with namespaced refs, or one tracker per installation (then `/interview` creates tickets directly in Jira)?
-- **Q29 Auto-queue in a dark factory:** today only a human label queues work (decided in Q1). Should a source be allowed to auto-queue a filtered subset (e.g. low-priority bugs) with `max_risk_auto`, or does every ticket keep needing a human label?
+- ~~Q28 Several trackers~~ **Resolved 2026-12-19:** Jira is the only future tracker; one tracker per installation.
+- ~~Q29 Auto-queue~~ **Resolved 2026-12-19:** configurable later if a dark factory is ever planned; not now (default manual).
 - **Q30 Live monitor:** adopt the per-tool-call prompt-hook monitor (§16.4), only the post-run directive check, or both? This decides cost and latency per tool call.
 - **Q31 Interview output:** a complete issue (recommended; spec writer stays independent) or a `spec.md` directly?
+- **Q32 Model strategy:** S1 (swap the backend under Claude Code), S2 (harness-neutral runner) or S3 (staged hybrid, recommended)? (§17.2)
+- **Q33 First stations on open models:** which stations to try first in `fx bench`? Lower-stakes candidates: the code reviewer for low risk and the sweeper. Highest bar: builder and spec writer.
+- **Q34 Local hardware:** which GPU and memory are available for local inference? This bounds the model size and the concurrency.
 - **Q27 Sweeps:** `fx sweep` exists, but sweeps weren't chosen as a source. Keep it as a manual tool (findings only run if you queue them), or switch it off?
 
 ## 14. Design vs DARDS (checked 2026-12-18)
@@ -562,6 +592,8 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | Tracker interface for Jira etc. (§5.6) | exists (`FilesTracker`, `KataTracker` in `factory/bin/job`) | `JiraTracker`; multi-tracker (Q28); stream policy (Q29) |
 | Interview skill (§5.2) | missing | `.claude/skills/interview/SKILL.md` + `./fx interview` |
 | Live / post-run monitor (§16.4) | missing (guard is deterministic only) | Prompt hook on `PreToolUse`, directive check at `SubagentStop`/`Stop` (Q30) |
+| Interviewer ↔ intake guard (§5.7) | partial (label boundary, freeze after label) | Interviewer role in the guard; deterministic readiness check; provenance front matter |
+| Model interchangeability (§17) | missing (Claude-only runner, aliases, hook format) | M1–M15 |
 | Intake interview (§5.2) | partial (NEEDS-INFO + `fx answer`) | `fx interview` |
 | Sanitizer (§5.3) | missing | Deterministic step before queueing |
 | Severity / ODC classification (§4.6) | partial (failure labels in `labels.py`) | Add S1–S4, ODC type, escaping station |
@@ -717,6 +749,54 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 | OpenAI handoffs | LLM (current agent) | Conversation | Guardrails | Guardrails |
 | Gas Town | Mayor (LLM) + daemon | Beads ledger | Human at merge | Witness (LLM) |
 
+## 17. Model interchangeability: analysis and open todos [OPEN]
+
+**Goal (owner, 2026-12-19):** switch from a Claude-only setup to interchangeable models per station, including locally run open-weight models.
+
+### 17.1 Where DARDS is tied to Claude today (checked in the repo)
+
+| Coupling point | Where | Claude-specific part |
+|---|---|---|
+| Agent runner | `factory/bin/drive` | Hard-coded `claude -p --agent <name> --output-format json --permission-mode dontAsk --allowedTools … --settings <hooks>`; reads `~/.claude.json` for folder trust |
+| Agent definitions | `.claude/agents/*.md` | Claude Code frontmatter: `tools: Read, Grep, Glob, Bash, Edit, Write`, `model: opus/sonnet/haiku/fable`, `hooks:` |
+| Routing / prices | `factory/config.json` | `routing` uses Claude aliases (`haiku`, `sonnet`, `opus`); `prices_usd_per_mtok` |
+| Guard | `factory/bin/guard` | Reads Claude Code's `PreToolUse` hook JSON |
+| Orchestrator skill | `.claude/skills/factory/SKILL.md` | `/factory run` is a Claude Code skill using the Agent tool |
+| Cost | `drive` / `job` | Uses `total_cost_usd` from Claude's JSON output |
+| Provenance | `feat/agent-provenance` | Claude Code transcript format |
+| Planned features | §5.2, §16.4 | `AskUserQuestion`; prompt/agent hooks |
+| **Already neutral** | `AGENTS.md`, `factory/bin/job`, `route`, `gate`, `checks.sh`, `agent-browser`, git worktrees, containers | — |
+
+### 17.2 Strategies
+
+| Strategy | How | Pros | Cons |
+|---|---|---|---|
+| **S1: keep Claude Code, swap the backend** | `ANTHROPIC_BASE_URL` → Ollama (≥ 0.14 speaks the Anthropic Messages API), LM Studio, llama.cpp, vLLM, or a gateway such as LiteLLM. Map tiers with `ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL` | Almost no DARDS changes; guard, hooks and agents keep working | Anthropic doesn't support non-Claude models through Claude Code gateways. Ollama supports only a subset of the API (e.g. no hosted web search). Claude Code is tuned for Claude; reports with small local models are poor |
+| **S2: harness-neutral runner** | A `runner` interface in `drive` with implementations: Claude Code, OpenCode (75+ providers incl. Ollama; Markdown agents with permissions; plugins can intercept tool calls), Codex CLI (`codex exec --oss` with Ollama/LM Studio, JSONL output) | Each harness runs the models it's built for; vendor-neutral | Most work: agent definitions, guard and transcripts per harness; hook systems differ |
+| **S3: hybrid, staged** | S1 first to measure per station with `fx bench`; S2 only for stations where open models pass and S1 falls short | Evidence before effort; keeps Claude where it's needed | Two setups for a while |
+
+**Recommendation:** S3 (medium). The container (decided) is the portable guard; hooks become a second line, per harness.
+
+### 17.3 Open todos
+
+| # | Todo | DARDS file(s) | Notes |
+|---|---|---|---|
+| M1 | Runner interface: `run(agent, prompt, cwd, tools, write_scope, model) → {exit, result_file, transcript, usage}`; `ClaudeCodeRunner` first, the current behavior | `factory/bin/drive` | Same pattern as the tracker interface |
+| M2 | Model registry by **tier** (small / medium / large) and provider; `routing` names tiers, not Claude aliases | `factory/config.json`, `route` | Per-provider prices; local models get a compute cost (GPU hours × power price) instead of a token price |
+| M3 | Neutral agent definitions (role, prompt body, tools, write scope, tier) that generate `.claude/agents/*.md`, `.opencode/agents/*.md` and Codex profiles | new `factory/agents/` | Or keep Claude's format as the source and translate |
+| M4 | Tool and permission mapping (Read/Grep/Glob/Bash/Edit/Write ↔ OpenCode permissions ↔ Codex sandbox/approval modes) | generator from M3 | `dontAsk` equivalent per harness |
+| M5 | **Guard portability:** containers as primary enforcement (read-only mounts, network allowlist); hook adapters per harness (Claude `PreToolUse`, OpenCode plugin before tool execution); harnesses without hooks rely on the container only | `guard`, container setup | Decided containers make this feasible |
+| M6 | Normalized event log for provenance, `fx trace` and the claim checker, aligned with the OpenTelemetry GenAI conventions (`invoke_agent`, `execute_tool`, `gen_ai.agent.name`, `gen_ai.request.model`) | `feat/agent-provenance`, §6.2 | Conventions are still marked "development" |
+| M7 | Usage and cost per runner (tokens; local compute) instead of `total_cost_usd` | `drive`, `job`, dashboard | Budget caps must still work |
+| M8 | Robust output contract: strict first-line parser, schema check, one retry, then park | `drive`, `job advance` | Smaller models drift from formats |
+| M9 | Model-swap gate: a station's model changes only after `fx bench` (stage replay) shows no regression | `fx bench`, §9.3 | Ties to Q6/Q15 |
+| M10 | Local inference setup: Ollama / LM Studio / vLLM / llama.cpp; context length per model (defaults can be small); GPU sizing; concurrency 1 fits one GPU | `docs/`, `fx doctor` | Q34 |
+| M11 | Interactive parts: `/factory run` and `/interview` stay on Claude Code, or get ported (OpenCode has its own question tool). `fx drive` is the portable driver | skills | Keep SKILL.md to the Agent Skills core (`name`, `description`) for portability |
+| M12 | Monitor (§16.4) as a driver step calling any OpenAI- or Anthropic-compatible endpoint, not only Claude prompt hooks | `drive` | Keeps layer A/B portable |
+| M13 | Feature gaps per backend (e.g. no hosted web search through Ollama → the researcher needs its own search tool) | `docs/` | — |
+| M14 | Model licences for internal company use (e.g. gpt-oss is Apache-2.0; others have custom licences); pin model digests | `docs/` | Not legal advice |
+| M15 | Version pinning: Claude Code and backend versions known to work together, since gateway/backend compatibility isn't vendor-supported | `fx doctor` | — |
+
 ## Sources
 
 - DARDS repo: https://github.com/SamsonBold187-dev/dards
@@ -730,6 +810,12 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 - Claude Code hooks (prompt / agent hooks): https://code.claude.com/docs/en/hooks.md
 - LangChain multi-agent (supervisor, swarm): https://docs.langchain.com/oss/python/multi-agent
 - OpenAI Agents SDK orchestration (handoffs, agents as tools): https://developers.openai.com/api/docs/guides/agents/orchestration
+- Claude Code LLM gateways: https://code.claude.com/docs/en/llm-gateway.md
+- Ollama Anthropic compatibility: https://docs.ollama.com/api/anthropic-compatibility · Claude Code with Ollama: https://ollama.com/blog/claude
+- OpenCode agents / permissions / plugins: https://opencode.ai/docs/agents/ · https://opencode.ai/en/docs/permissions · https://v2.opencode.ai/docs/build/plugins
+- Codex CLI reference (`--oss`, `exec`): https://learn.chatgpt.com/docs/cli/reference
+- OpenTelemetry GenAI agent spans: https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-agent-spans/
+- Agent Skills standard: https://agentskills.io/
 - Harbor: https://github.com/harbor-framework/harbor · agents: https://www.harborframework.com/docs/agents · tasks: https://mintlify.com/harbor-framework/harbor/concepts/tasks
 - Google SRE, Postmortem culture: https://sre.google/sre-book/postmortem-culture/
 - Orthogonal defect classification: https://en.wikipedia.org/wiki/Orthogonal_defect_classification
@@ -753,6 +839,12 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 
 ## Changelog
 
+- **2026-12-19 · v0.6:**
+  - Interview made independent of intake, with an 8-point guard (§5.7).
+  - Q28 and Q29 resolved.
+  - New §17 on model interchangeability: coupling points found in the repo, three strategies, 15 todos (M1–M15).
+  - New open questions Q32–Q34.
+  - Companion file `FACTORY_KNOWLEDGE.md` created.
 - **2026-12-19 · v0.5:**
   - New §16 on orchestration: DARDS in full; workflow-vs-agent theory; 12-factor control flow; AI-control monitoring; Mastra, LangGraph, OpenAI, Gas Town.
   - Monitor design with prompt/agent hooks (§16.4).
