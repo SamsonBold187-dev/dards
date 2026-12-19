@@ -1,0 +1,137 @@
+# FACTORY_TODO.md — DARDS todo register
+
+> Living register. Version 0.1 · 2026-12-19 · statuses are **proposals to align**, not decisions.
+> Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
+
+## Status legend (recommended wording; MoSCoW in brackets)
+
+| Status | Meaning |
+|---|---|
+| `in review` | Code exists in an open PR |
+| `must` | Needed for milestone 1 [Must] |
+| `next` | Planned right after milestone 1 (staged) [Should] |
+| `want` | Wanted, not scheduled yet [Could] |
+| `on demand` | Built only when a use case needs it [Won't now] |
+| `on hold` | Waiting for a decision (Qnn) [Won't now] |
+| `done` / `dropped` | Finished / removed |
+
+## Proposed milestone 1 (to align)
+"DARDS runs the owner's own issues end to end with the review and approval rules decided so far":
+- open PRs merged;
+- human approval;
+- spec-blind code and security reviewers;
+- transcripts hidden from agents;
+- interview-to-issue flow;
+- decision-time logging.
+
+## Register
+
+### A. Repo housekeeping
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| A1 | PR #1: start DARDS from factory-sandbox (name, NOTICE, credits) | repo | `docs/dards-origin` | `in review` → merge | — |
+| A2 | PR #2: agent provenance (`job spawn/ran/note`, `fx trace`) | repo | `feat/agent-provenance` | `in review` → merge after C3 | C3 |
+| A3 | PR #3: intake on Opus instead of Fable | repo | `chore/intake-opus` | `in review` (your call) | — |
+| A4 | Open a PR for the design docs | this chat | `docs/factory-design` | `must` | — |
+| A5 | Add `docs/FACTORY_*.md` to `protected_paths` | §4.2 | `factory/config.json` | `must` | A4 |
+
+### B. Decided config and prompt changes (small)
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| C1 | `auto_merge: false` | Q20 | `factory/config.json` | `must` | — |
+| C2 | Code/security reviewers spec-blind: no `spec.md`, `issue.md` or `build.md`; script-generated diff summary instead | Q19, §3.1 | `.claude/agents/reviewer-code.md`, `reviewer-security.md`, `factory/bin/job` | `must` | — |
+| C3 | Guard: deny Read/Grep/Glob on `transcripts/` for all agents except the orchestrator | Q21 | `factory/bin/guard` | `must` | — |
+| C4 | Container licence note + Docker Desktop warning | Q26 | `docs/container.md`, `fx doctor` | `next` | S1 |
+
+### C. Intake
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| I1 | `/interview` skill + `./fx interview` (prompt → ranked questions → full issue) | §5.2 | `.claude/skills/interview/`, `fx` | `must` | I2, I3 |
+| I2 | Issue template | §4.5 | `factory/templates/` | `must` | — |
+| I3 | Interviewer–intake guard (G1–G8): interviewer role in guard, readiness recomputed, provenance front matter | §5.7 | `guard`, `job` | `must` | I1 |
+| I4 | Deterministic sanitizer before queueing | §5.3 | `factory/bin/` | `next` | — |
+| I5 | Several issue sources at once (namespaced refs) | Q28 | `job` tracker interface | `on demand` | second source |
+| I6 | `JiraTracker` | §5.6 | `job` | `on demand` | I5 |
+| I7 | Stream control / auto-queue (dark factory) | Q29 | `config.json`, `drive` | `on hold` | dark factory decision |
+
+### D. Safety and isolation
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| S1 | Containers for every agent run | Q7 | `drive`, `docs/container.md` | `next` (must before untrusted input or unattended runs) | — |
+| S2 | Researcher, Git-repo MVP (tiered sources) | Q8, Q16, §6.4 | new skill/agent + reports repo | `want` | S1 |
+| S3 | Live / post-run monitor (layers A/B) | §16.4 | `drive`, hooks | `on hold` | Q30 |
+
+### E. Test integrity
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| T1 | Hidden random inputs: spec writer adds property tests; gate runs them with a secret seed | Q23 | `spec-writer.md`, `gate` | `next` | — |
+| T2 | Mutation testing: gate high risk, feedback otherwise | Q12 | `gate`, `checks.sh` | `next` | — |
+| T3 | Test-diff linter extensions (removed asserts, `assert True`, mocks of the unit under test) | §7 L4 | `checks.sh` | `want` | — |
+| T4 | Fail-first proof blocks (not warns) for bug fixes | §7 L6 | `job advance build` | `want` | K4 |
+| T5 | Evaluator: holdout scenarios on running software | §7 L8 | new role | `want` | — |
+
+### F. Orchestration and provenance
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| O1 | `fx drive` as the default for unattended runs | §16 | docs, `fx` | `next` | — |
+| O2 | Gateway guard: layout file, agent config hash, `mode` (production/replay) | §9.2 | `job`, new `layout.yaml` | `next` | A2 |
+| O3 | Provenance: products + config hash per run | §9.1 | `job` | `next` | A2 |
+| O4 | Account-vs-action view: decision records with claims, claim checker, graph view | §6.2 | agents' output files, `job`, dashboard | `next` | A2, O3 |
+| O5 | Guarded delegation + free replay from a UI | Q14, §9.2 | `fx`, dashboard | `want` | O2 |
+
+### G. Eval and improvement
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| E1 | `fx bench run` (repo: "not built yet") | Q6, repo | `factory/bin/bench`, `drive` | `next` | O1 |
+| E2 | Stage replay beyond model swaps; curated fixture core + recent jobs + bugs | Q15, §9.3 | `bench` | `next` | E1, O2 |
+| E3 | Comparison-agent trial in bench | Q17 | `bench` | `want` | E1 |
+| E4 | Harbor for end-to-end eval | Q6 | — | `on hold` | E1 results |
+| E5 | Sweep scheduling (repo: "not built yet") | Q27 | `fx sweep` | `on hold` | Q27 |
+
+### H. Rules, knowledge, bugs
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| K1 | `docs/adr/`, `factory/rules/`, ADR and rule templates | §4 | repo | `want` | — |
+| K2 | Ratchet for dropped habits | §4.1 | `checks.sh` | `want` | K1 |
+| K3 | Bootstrap skill, first on a real project of the owner's | Q11, §5.5 | `.claude/skills/bootstrap/` | `want` | K1 |
+| K4 | Production-bug rule: S1–S4, ODC type, escaping station; bug template | Q10, §4.6 | `labels.py`, templates | `want` | — |
+
+### I. KPIs and observability
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| P1 | Log owner decision time per human action (needs-human → decision) | Q3 | `job` events, dashboard | `must` | — |
+| P2 | Weighted north star | Q2, Q25 | dashboard | `on hold` | Q25 |
+| P3 | KPI extensions (DORA, mutation score, claim-mismatch rate) | §8.1 | dashboard | `want` | T2, O4 |
+| P4 | Metrics export to InfluxDB/Grafana | Q13b | exporter | `on demand` | company use case |
+
+### J. Openness to any model or harness
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| M1–M15 | Runner interface, model tiers, neutral agent definitions, … | §17.3 | `drive`, `config.json`, agents | `on demand` | a use case |
+| M-rule | "No new avoidable coupling" for new code | §17.4 | all new code | `active rule` | — |
+
+## Decisions still open
+| Q | Question | Blocks |
+|---|---|---|
+| Q7b | May the builder use the web (docs, package indexes)? | S1 network allowlist |
+| Q13b | Telemetry pipeline details | P4 |
+| Q20b | KPI evidence to bring back auto-merge | C1 later |
+| Q24 | Job profiles per job type | — |
+| Q25 | Weighting of merged jobs | P2 |
+| Q27 | Keep `fx sweep` as a manual tool? | E5 |
+| Q30 | Monitor layers A/B | S3 |
+| Q31 | Interview output: issue (recommended) or `spec.md` | I1 |
+
+## Interpretations to verify (possible misunderstandings)
+| # | Recorded as | Ask |
+|---|---|---|
+| V1 | Containers for **every** run, incl. interactive `/factory run` | Every run now, or first for unattended runs and untrusted input? |
+| V2 | "Note and log warning" = licence note + Docker Desktop warning; driver refuses to start without a runtime | Correct? |
+| V3 | Sources = own requests + promoted research findings; sweeps not a source | Should `fx sweep` stay as a manual tool? (Q27) |
+| V4 | Intended use: internal use in one company | Personal use first? |
+| V5 | Human approval for every job until KPIs justify auto-merge | Correct? |
+| V6 | Reviewers split: code/security spec-blind, UX/UI see the spec | Correct? |
+| V7 | Interview produces an issue, the spec writer still writes the spec | Q31 |
+
+## Changelog
+- **2026-12-19 · v0.1:** Register created from the design file, the repo (3 open PRs, 2 "not built yet" notes) and the open questions. All statuses proposed.
