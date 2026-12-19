@@ -1,6 +1,6 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.6 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.7 · last updated 2026-12-19 · see Changelog at the end.
 > Companion file: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
@@ -20,7 +20,8 @@
 
 Automate individual steps of software development, partly or fully, in a production line. Agents do the work; humans steer intent, priority and acceptance.
 
-- **[DECIDED]** No custom agent harness. Use existing runtimes (Claude Code / Agent SDK) inside the factory.
+- **[DECIDED]** No custom agent harness. Use existing runtimes inside the factory (Claude Code / Agent SDK today).
+- **[DECIDED 2026-12-19] Stay open to any model and harness.** The factory must remain usable for different use cases with any model (cloud or local, open-weight included) or harness. This is a design constraint, not a blocker: adapters are built when a use case needs them (§17), and new code adds no avoidable coupling to one model or harness.
 - **[DECIDED]** Design task intake first, before sizing the other parts.
 - **[DECIDED]** Implementation basis is DARDS (Python, Claude-Code-native, local-first). Mastra Factory was considered; see §15.2.
 - **[DECIDED]** Intended use: internal use in one company, not distribution (GPLv3 is fine for that; not legal advice).
@@ -49,6 +50,7 @@ Automate individual steps of software development, partly or fully, in a product
    - repetitive fan-out → versioned workflow scripts (synthesis)
 10. **Every mistake is a harness bug.** A recurring failure leads to a new guide or sensor, not a stronger prompt. (medium)
 11. **Every artifact carries its provenance.** Each stage records what went in, what came out, which agent version produced it, and which gates it passed. Stage *n* runs only on inputs whose provenance chain is valid (§9). (synthesis; pattern from in-toto)
+12. **[DECIDED] Stay open, build on demand.** No component may make the factory unusable with another model or harness. Model/harness adapters are built when a use case needs them (§17). New code avoids coupling where a neutral option costs about the same (§17.4).
 
 ## 3. Roles
 
@@ -241,7 +243,7 @@ Issue edits are refused once queued (DARDS `refuse_edits_after_label`). Spec cha
 2. **Ask.** Up to 5 questions, ranked by Impact × Uncertainty, one at a time, multiple choice where possible (`AskUserQuestion`).
 3. **Draft.** Write the issue in the template (§4.5): problem, numbered testable acceptance criteria, out of scope, constraints (ADR ids), clarifications.
 4. **Show and approve.** Show the plain text the agents will read; the owner approves or edits.
-5. **Create** it through `factory/bin/job new-issue`, so it goes through the configured tracker (files today, Jira later; §5.6).
+5. **Create** it through `factory/bin/job new-issue`, so it goes through the tracker interface: files today, the configured default tracker once several sources exist (§5.6).
 6. **Queue** only after an explicit "yes". Applying the queue label is the trust boundary, so the interview never queues on its own.
 
 Two more modes:
@@ -289,7 +291,7 @@ Every issue, label, comment and close already goes through this interface, so th
 | 2 | Convert Jira's rich text (Atlassian Document Format) to Markdown, then run the **sanitizer** (§5.3) | Issue text reaches agents only as quoted data |
 | 3 | Credentials only in the deterministic job script, never in agent containers; container egress allowlist excludes the Jira host | Agents must not hold ticket-system credentials (lethal trifecta) |
 | 4 | **Trust check on the label:** `queued()` accepts a ticket only if the queue label was added by an allowlisted user (from the ticket's change history). `edited_after_label` already freezes the text | In DARDS "whoever can label an issue can queue work" |
-| 5 | ~~Several trackers at once~~ **Not needed (Q28):** one tracker per installation. Files today, Jira later, and `/interview` creates issues in whichever is configured | — |
+| 5 | **Several sources at once [DECIDED 2026-12-19, corrected]:** Jira is only a *possible* future source, and even then probably not the only one (interview-created issues continue). So `tracker` becomes a list, refs get a namespace (`files:12`, `jira:PROJ-123`), job ids stay unique, and `/interview` writes to a configurable default tracker. Build this when a second source actually arrives | Today `tracker` is one value |
 | 6 | Source fields in `job.json` / provenance: system, key, URL, fetched-at, content hash | Traceability |
 
 **Stream control (dark factory) [DECIDED: configurable later, not now (Q29)].** Default is `manual`, and nothing auto-queues. Build the settings below only if a dark factory is planned; a `sources` section in `config.json` per tracker:
@@ -519,7 +521,10 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | External trusted intake sources (e.g. Jira) via DARDS's tracker interface; configurable stream + manual trigger per ticket | DECIDED (goal); details Q28, Q29 |
 | 2026-12-19 | Design file lives in DARDS at `docs/FACTORY_DESIGN.md` on its own branch | DECIDED |
 | 2026-12-19 | Interview independent of the intake agent; guard between them (§5.7) | DECIDED (guard design PROPOSED) |
-| 2026-12-19 | Jira is the only future tracker; one tracker per installation (Q28) | DECIDED |
+| 2026-12-19 | ~~Jira is the only future tracker; one tracker per installation (Q28)~~ | SUPERSEDED (misread) |
+| 2026-12-19 | Jira is a possible, not certain, future source; probably alongside interview-created issues → design for several sources (Q28, corrected) | DECIDED |
+| 2026-12-19 | Stay open to any model / harness; adapters built on demand per use case, not a blocker (§1, §17) | DECIDED |
+| 2026-12-19 | Q34 (local hardware) dropped | DECIDED |
 | 2026-12-19 | Stream control / auto-queue only if a dark factory is planned; not now (Q29) | DECIDED |
 | 2026-12-19 | Goal: interchangeable models incl. local open-weight models; todos in §17 | DECIDED (goal) |
 | 2026-12-19 | Companion knowledge file `docs/FACTORY_KNOWLEDGE.md` | DECIDED |
@@ -559,13 +564,13 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 - **Q24 Job profiles:** should DARDS get per-type profiles (bugfix / feature / refactor / docs) that add or skip stations? Rule: never skip gate or acceptance tests for code changes.
 - **Q25 Weighting:** how to weight merged jobs (risk tier, number of acceptance criteria, both)? Never lines of code.
 - ~~Q26 Container runtime~~ **Resolved 2026-12-19:** any runtime, with a licence note and log warning (§6.3).
-- ~~Q28 Several trackers~~ **Resolved 2026-12-19:** Jira is the only future tracker; one tracker per installation.
+- ~~Q28 Several trackers~~ **Resolved 2026-12-19 (corrected):** Jira is possible but not certain; if it comes, it probably runs alongside interview-created issues, so the design supports several sources (§5.6 row 5).
 - ~~Q29 Auto-queue~~ **Resolved 2026-12-19:** configurable later if a dark factory is ever planned; not now (default manual).
 - **Q30 Live monitor:** adopt the per-tool-call prompt-hook monitor (§16.4), only the post-run directive check, or both? This decides cost and latency per tool call.
 - **Q31 Interview output:** a complete issue (recommended; spec writer stays independent) or a `spec.md` directly?
-- **Q32 Model strategy:** S1 (swap the backend under Claude Code), S2 (harness-neutral runner) or S3 (staged hybrid, recommended)? (§17.2)
-- **Q33 First stations on open models:** which stations to try first in `fx bench`? Lower-stakes candidates: the code reviewer for low risk and the sweeper. Highest bar: builder and spec writer.
-- **Q34 Local hardware:** which GPU and memory are available for local inference? This bounds the model size and the concurrency.
+- **Q32 Model strategy (deferred until a use case needs it):** S1, S2 or S3 (§17.2)? Decided per use case.
+- **Q33 First stations on other models (deferred):** chosen per use case; lower-stakes candidates are the low-risk code reviewer and the sweeper.
+- ~~Q34 Local hardware~~ **Dropped 2026-12-19.**
 - **Q27 Sweeps:** `fx sweep` exists, but sweeps weren't chosen as a source. Keep it as a manual tool (findings only run if you queue them), or switch it off?
 
 ## 14. Design vs DARDS (checked 2026-12-18)
@@ -593,7 +598,7 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | Interview skill (§5.2) | missing | `.claude/skills/interview/SKILL.md` + `./fx interview` |
 | Live / post-run monitor (§16.4) | missing (guard is deterministic only) | Prompt hook on `PreToolUse`, directive check at `SubagentStop`/`Stop` (Q30) |
 | Interviewer ↔ intake guard (§5.7) | partial (label boundary, freeze after label) | Interviewer role in the guard; deterministic readiness check; provenance front matter |
-| Model interchangeability (§17) | missing (Claude-only runner, aliases, hook format) | M1–M15 |
+| Model interchangeability (§17) | missing (Claude-only runner, aliases, hook format) | On demand per use case; meanwhile the "no new avoidable coupling" rule (§17.4) |
 | Intake interview (§5.2) | partial (NEEDS-INFO + `fx answer`) | `fx interview` |
 | Sanitizer (§5.3) | missing | Deterministic step before queueing |
 | Severity / ODC classification (§4.6) | partial (failure labels in `labels.py`) | Add S1–S4, ODC type, escaping station |
@@ -749,9 +754,9 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 | OpenAI handoffs | LLM (current agent) | Conversation | Guardrails | Guardrails |
 | Gas Town | Mayor (LLM) + daemon | Beads ledger | Human at merge | Witness (LLM) |
 
-## 17. Model interchangeability: analysis and open todos [OPEN]
+## 17. Model and harness openness: analysis and on-demand todos
 
-**Goal (owner, 2026-12-19):** switch from a Claude-only setup to interchangeable models per station, including locally run open-weight models.
+**Goal (owner, 2026-12-19, refined):** the factory stays open for different use cases with any model (cloud or local, open-weight included) or harness. **This is no blocker:** the todos below are built when a use case needs them, not up front. Until then, the rule in §17.4 keeps new code from adding coupling.
 
 ### 17.1 Where DARDS is tied to Claude today (checked in the repo)
 
@@ -775,7 +780,7 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 | **S2: harness-neutral runner** | A `runner` interface in `drive` with implementations: Claude Code, OpenCode (75+ providers incl. Ollama; Markdown agents with permissions; plugins can intercept tool calls), Codex CLI (`codex exec --oss` with Ollama/LM Studio, JSONL output) | Each harness runs the models it's built for; vendor-neutral | Most work: agent definitions, guard and transcripts per harness; hook systems differ |
 | **S3: hybrid, staged** | S1 first to measure per station with `fx bench`; S2 only for stations where open models pass and S1 falls short | Evidence before effort; keeps Claude where it's needed | Two setups for a while |
 
-**Recommendation:** S3 (medium). The container (decided) is the portable guard; hooks become a second line, per harness.
+**Recommendation when a use case arrives:** S3 (medium). The container (decided) is the portable guard; hooks become a second line, per harness. Which strategy is chosen per use case (Q32).
 
 ### 17.3 Open todos
 
@@ -796,6 +801,22 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 | M13 | Feature gaps per backend (e.g. no hosted web search through Ollama → the researcher needs its own search tool) | `docs/` | — |
 | M14 | Model licences for internal company use (e.g. gpt-oss is Apache-2.0; others have custom licences); pin model digests | `docs/` | Not legal advice |
 | M15 | Version pinning: Claude Code and backend versions known to work together, since gateway/backend compatibility isn't vendor-supported | `fx doctor` | — |
+
+All M-todos are **on demand**: start with the ones a concrete use case needs. M1 (runner interface) and M2 (model tiers) unlock most of the others.
+
+### 17.4 Rule for new code until then [DECIDED]
+When adding something now, prefer the neutral option whenever it costs about the same:
+
+| Instead of | Prefer | Example in this design |
+|---|---|---|
+| Logic inside Claude-specific hooks | Checks in `factory/bin/*` scripts and containers; hooks only as thin callers | Guard rules, interviewer–intake guard (§5.7) |
+| Claude-only hook types for new monitors | A driver step calling a model endpoint; Claude prompt hooks as one optional implementation | Monitor layers A/B (§16.4) |
+| Claude model names in new config | Tiers (`small` / `medium` / `large`) mapped to models in one place | New routing, monitor model, interview model |
+| Parsing Claude transcripts directly | One normalized event format (§17.3 M6) | Claim checker, trace view (§6.2) |
+| Claude-only skill fields | Agent Skills core fields (`name`, `description`) + plain Markdown | `/interview` skill |
+| `total_cost_usd` only | Usage (tokens / compute) per run, with cost computed from a price table | KPIs, budget caps |
+
+Where Claude-specific features clearly win (e.g. prompt hooks for a quick live monitor), use them, but behind an interface, so a use case with another harness can swap them out.
 
 ## Sources
 
@@ -839,6 +860,11 @@ Claude Code supports **prompt hooks** (`type: "prompt"`: a model evaluates the e
 
 ## Changelog
 
+- **2026-12-19 · v0.7:**
+  - Q28 corrected: Jira is only a possible source and probably not the only one, so the design supports several sources.
+  - Openness to any model or harness made a design principle (§1, principle 12, §17): built on demand, never a blocker.
+  - New §17.4 "no new avoidable coupling" rule.
+  - Q32 and Q33 deferred; Q34 dropped.
 - **2026-12-19 · v0.6:**
   - Interview made independent of intake, with an 8-point guard (§5.7).
   - Q28 and Q29 resolved.

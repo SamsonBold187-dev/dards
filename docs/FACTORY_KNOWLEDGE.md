@@ -1,6 +1,6 @@
 # FACTORY_KNOWLEDGE.md — Theory, options and alternatives for DARDS
 
-> Living reference. Version 0.1 · last updated 2026-12-19 · see Changelog at the end.
+> Living reference. Version 0.2 · last updated 2026-12-19 · see Changelog at the end.
 > Decisions live in `docs/FACTORY_DESIGN.md`; this file explains the *why* and the *alternatives*. References like "Design §7" point there.
 > Confidence: **high** = established/primary source; **medium** = practitioner source or own synthesis; **low** = single report or unverified.
 
@@ -128,8 +128,8 @@ Each table lists the options, trade-offs and the current choice.
 | Option | Pros | Cons | Choice |
 |---|---|---|---|
 | Files tracker | Local, simple | Single user | **Now** |
-| Jira tracker | Company source of truth | Rich-text conversion, credentials, label trust | **Future, only option** (Q28) |
-| Several trackers at once | Flexible | Namespacing, complexity | Rejected |
+| Jira tracker | Company source of truth | Rich-text conversion, credentials, label trust | **Possible future source, not certain** (Q28) |
+| Several trackers at once | Interview issues and Jira side by side | Namespacing, complexity | **Design for it; build when a second source arrives** (Q28) |
 | Manual queueing | Human controls load | Human effort | **Now** |
 | Auto-queue with caps (dark factory) | Throughput without humans | Trust, risk caps needed | Later, if ever (Q29) |
 
@@ -181,7 +181,8 @@ Each table lists the options, trade-offs and the current choice.
 |---|---|---|---|
 | S1: Claude Code with another backend | Minimal change | Unsupported by Anthropic for non-Claude models; API subset; weak with small models | Measure first |
 | S2: harness-neutral runner | Vendor-neutral | Most work | Where S1 falls short |
-| S3: staged hybrid | Evidence before effort | Two setups for a while | Recommended (Q32) |
+| S3: staged hybrid | Evidence before effort | Two setups for a while | Recommended when needed (Q32) |
+| **Stay open, build on demand** | No up-front cost; never blocks a use case | Adapter work arrives later, per use case | **Decided** (Design §1, §17.4) |
 
 ---
 
@@ -262,4 +263,5 @@ Licences are listed only where verified; otherwise "check".
 ---
 
 ## Changelog
+- **2026-12-19 · v0.2:** Tracker options corrected (Jira possible, several sources designed for); model strategy: stay open, build on demand.
 - **2026-12-19 · v0.1:** Created from the chat of 2026-11-30 → 2026-12-19: theory (6 areas), 14 option tables, open-source components incl. model interchangeability.
