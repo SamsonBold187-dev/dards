@@ -1,6 +1,6 @@
 # FACTORY_KNOWLEDGE.md — Theory, options and alternatives for DARDS
 
-> Living reference. Version 0.4 · last updated 2026-12-19 · see Changelog at the end.
+> Living reference. Version 0.5 · last updated 2026-12-19 · see Changelog at the end.
 > Decisions live in `docs/FACTORY_DESIGN.md`; this file explains the *why* and the *alternatives*. References like "Design §7" point there.
 > Confidence: **high** = established/primary source; **medium** = practitioner source or own synthesis; **low** = single report or unverified.
 
@@ -58,6 +58,9 @@
 | Supply-chain provenance (in-toto) | A layout defines steps and who may perform them; signed link records chain inputs to outputs | Gateway guard (Design §9) | high | [in-toto](https://github.com/in-toto/in-toto) |
 | Sandbox ≠ security boundary | Claude Code's Bash sandbox catches mistakes; containers/VMs limit what the agent can reach | Containers always (Design §6.3) | high | [Claude Code sandboxing](https://code.claude.com/docs/en/sandboxing.md) |
 | Separation of duties | Whoever wrote a ticket doesn't accept it | Interviewer vs intake (Design §5.7) | high | Four-eyes principle |
+| Subscription vs API credentials | Subscription sign-in is for Claude Code and Anthropic's own apps; the Agent SDK and other harnesses need API keys | DARDS stays on the CLI while on the subscription (Design §1) | high | [Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) |
+| Server-side tools bypass egress filters | Web search runs on the provider's side, so only the tool allowlist stops it | No WebSearch/WebFetch in agent tool lists (Design §6.3) | high | Anthropic API docs (web search is a server tool) |
+| Wheels vs source builds | Installing a wheel runs no package code; building from source runs the package's build scripts | Wheels-only package source (Design §6.3) | high | [pip install](https://pip.pypa.io/en/stable/cli/pip_install/) |
 
 ### 1.5 Decisions and requirements
 
@@ -145,7 +148,9 @@ Each table lists the options, trade-offs and the current choice.
 | No web; egress = model API only | Closes the injection channel | No package installs inside agent runs | **Chosen** (Q7b) |
 | Dependencies: pre-installed only, new ones → human | Simplest; nothing installs unseen | Jobs block on every new package | Option (Q37) |
 | Dependencies: builder proposes, human approves, driver rebuilds image | Supply-chain check at one point; jobs continue after approval | Rebuild time; one more human step | Option (Q37) |
-| Dependencies: local mirror with package allowlist (devpi, Verdaccio) | No human step for allowlisted packages | Extra service to run and curate | Option (Q37) |
+| Dependencies: local mirror with package allowlist (devpi, Verdaccio) | No human step for allowlisted packages | Extra service to run and curate | **Chosen direction** (Q37); team scale |
+| Package source as wheelhouse (folder, no server) | No package network in the container; simplest | One machine; a host script to maintain | **Proposed first step** (Q37) |
+| URL allowlist only, no mirror | Simple list | Container needs egress to the file host serving every package; misses transitive dependencies and hashes | Rejected |
 
 ### 2.9 Monitoring
 | Option | Pros | Cons | Choice |
@@ -190,6 +195,13 @@ Each table lists the options, trade-offs and the current choice.
 | S3: staged hybrid | Evidence before effort | Two setups for a while | Recommended when needed (Q32) |
 | **Stay open, build on demand** | No up-front cost; never blocks a use case | Adapter work arrives later, per use case | **Decided** (Design §1, §17.4) |
 
+### 2.15 Authentication (Design §1)
+| Option | Pros | Cons | Choice |
+|---|---|---|---|
+| Subscription via the Claude Code CLI | No per-token bill; how DARDS works today | CLI only (no Agent SDK, no other harness); plan usage limits; personal credential | **Chosen** |
+| API key (Claude Console) | Works with the Agent SDK and other harnesses; spend limit per key | Pay per token | Later, if R5 or company use needs it |
+| Other provider or local model | Harness freedom (R5) | Setup; quality varies | On demand (Design §17) |
+
 ---
 
 ## 3. Open-source add-ons and replacements
@@ -229,6 +241,11 @@ Licences are listed only where verified; otherwise "check".
 | Component | Role | Licence | Pros | Cons |
 |---|---|---|---|---|
 | in-toto | Layouts + signed link metadata | check | Standard model for the gateway guard | Built for build pipelines; adapt to agents |
+| pip wheelhouse (`pip download` + `--no-index --find-links`) | Folder of approved wheels | MIT (pip) | No server; no container network | One machine; host script to maintain |
+| bandersnatch | Filtered PyPI mirror (allowlist plugins, requirements files) | AFL-3.0 | Static files behind any web server | Allowlist must cover transitive dependencies (check) |
+| devpi-server + devpi-constrained | Caching index; a constrained index passes only listed releases (`constraints=*` blocks the rest) | devpi-constrained MIT; devpi-server check | Team server with users and ACLs | A service to run |
+| pip-audit | Checks dependencies against known vulnerabilities | check | Deterministic input to the developer's decision | Known vulnerabilities only |
+| Verdaccio | npm registry proxy, same pattern for JavaScript | check | — | Only if a project uses npm |
 
 ### 3.4 Observability
 | Component | Role | Pros | Cons |
@@ -269,6 +286,7 @@ Licences are listed only where verified; otherwise "check".
 ---
 
 ## Changelog
+- **2026-12-19 · v0.5:** Authentication options (2.15); package-source options; supply-chain components (3.3); three theory rows (credentials, server-side tools, wheels).
 - **2026-12-19 · v0.4:** Container options updated (switch with warning; no web for agents); dependency options for Q37.
 - **2026-12-19 · v0.3:** Approval: `auto_merge` default off, switchable by the human any time. Interview output = issue chosen.
 - **2026-12-19 · v0.2:** Tracker options corrected (Jira possible, several sources designed for); model strategy: stay open, build on demand.

@@ -1,6 +1,6 @@
 # FACTORY_TODO.md — DARDS todo register
 
-> Living register. Version 0.4 · 2026-12-19 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
+> Living register. Version 0.5 · 2026-12-19 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
 > Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
 
 ## Status legend (recommended wording; MoSCoW in brackets)
@@ -39,8 +39,8 @@ Learning and research platform: the main value is understanding how an agentic f
 - interview-to-issue flow;
 - decision-time logging;
 - containers for every agent run (Q35): on by default, the factory run stops if no runtime is available, and switching them off in config gives a warning at every run start;
-- no web for agents except the researcher (Q7b);
-- a way to handle dependencies without agent network (Q37);
+- no web for agents except the researcher (Q7b), with a gate check on agent tool lists (S5);
+- package source with allowlist and the dependency flow (Q37, S4);
 - O3: configuration hash per run, so milestone-1 runs can later be compared by setup (R1, R5).
 
 ## Order of `next` after milestone 1 (proposal)
@@ -87,10 +87,12 @@ Learning and research platform: the main value is understanding how an agentic f
 ### D. Safety and isolation
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| S1 | Containers for every agent run; egress allowlist = model API only (no web, Q7b); `factory/config.json` mounted read-only | Q7, Q35, Q7b | `drive`, `docs/container.md` | `must` | — |
+| S1 | Containers for every agent run; egress = Anthropic hosts the CLI needs + package source (no web, Q7b); inference-only `setup-token` credential instead of the mounted sign-in folder (proposed); `factory/config.json` mounted read-only | Q7, Q35, Q7b | `drive`, `docs/container.md` | `must` | — |
 | S2 | Researcher, Git-repo MVP (tiered sources) | Q8, Q16, §6.4 | new skill/agent + reports repo | `want` | S1 |
 | S3 | Live / post-run monitor (layers A/B) | §16.4 | `drive`, hooks | `on hold` | Q30 |
-| S4 | Dependencies without agent network | Q37 | image build, `drive` | `must` | Q37 |
+| S4 | Package source: allowlist file in Git (protected) + wheelhouse mounted read-only; dependency flow (park → host-side check → developer accepts → download with hashes → resume) | Q37 | new `factory/bin/deps`, `drive`, `job` | `must` | Q38 |
+| S5 | Gate check: no agent definition lists WebSearch or WebFetch (server-side search bypasses egress) | §6.3 | `gate` / `checks.sh` | `must` | — |
+| S6 | Team package server (devpi-constrained or bandersnatch) fed by the same allowlist | Q37 | — | `on demand` | company use |
 
 ### E. Test integrity
 | ID | Todo | Source | Where | Proposed | Depends on |
@@ -144,11 +146,12 @@ Learning and research platform: the main value is understanding how an agentic f
 | M7 | Usage per runner instead of Claude's transcript format | §17.3, R4 | `job` | `want` | M1, P6 |
 | M3–M5, M8–M15 | Neutral agent definitions, tool mapping, guard portability, output contract, model-swap gate, local inference, … | §17.3 | various | `on demand` | a use case or R5 experiment |
 | M-rule | "No new avoidable coupling" for new code | §17.4 | all new code | `active rule` | — |
+| M-cred | Credential for R5 harness experiments: API key, other provider or local model (the subscription works only with the Claude Code CLI) | §1, R5 | — | `want` | an R5 experiment |
 
 ## Decisions still open
 | Q | Question | Blocks |
 |---|---|---|
-| Q37 | Dependencies without agent network: (a) pre-installed only, new ones → BLOCKED for the human; (b) builder edits the dependency file, human approves, driver rebuilds the image; (c) local package mirror with an allowlist | **S4, so milestone 1** |
+| Q38 | Does a developer's package acceptance add it to the allowlist directly, or only unblock the job until the factory manager confirms? | S4 |
 | Q13b | Telemetry pipeline details | P4 |
 | Q24 | Job profiles per job type (now part of R5) | O2 |
 | Q25 | Weighting of merged jobs | P2 |
@@ -167,6 +170,7 @@ Learning and research platform: the main value is understanding how an agentic f
 | V7 | Interview produces an issue, the spec writer still writes the spec | **Confirmed** (Q31 resolved) |
 
 ## Changelog
+- **2026-12-19 · v0.5:** Authentication recorded (subscription via the CLI). Q37 resolved: package source with allowlist; S4 detailed; new S5 (no web tools gate check), S6, M-cred; new Q38.
 - **2026-12-19 · v0.4:** Q7b resolved (no web for agents; injection risk). V2 corrected (config switch, warning when off, stop without runtime). O3 moved into milestone 1. New S4 and Q37 (dependencies without network), which now block milestone 1.
 - **2026-12-19 · v0.3:** Research questions R1–R5 agreed (Q36), R5 added by the owner. Containers moved into milestone 1 (Q35); Q7b now blocks it. New items P5, P6. M1, M2, M6 moved to `next` for R5. Proposed order of `next`; O3 proposed for milestone 1.
 - **2026-12-19 · v0.2:** Goal agreed (learning and research platform), milestone 1 and status words agreed. V1, V6, V7 confirmed; V4 refined; V5 corrected (auto-merge switchable any time). Q20b dropped, Q31 resolved; new Q35, Q36.

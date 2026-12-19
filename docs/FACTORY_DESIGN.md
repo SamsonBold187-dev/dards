@@ -1,6 +1,6 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.10 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.11 · last updated 2026-12-19 · see Changelog at the end.
 > Companion files: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs) · `docs/FACTORY_TODO.md` (todo register with statuses).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
@@ -33,7 +33,13 @@ Automate individual steps of software development, partly or fully, in a product
   Evidence per question and the items behind them: `docs/FACTORY_TODO.md`.
 - **[DECIDED 2026-12-19] Milestone 1** and the status of every todo: see `docs/FACTORY_TODO.md`.
 
-- **[DECIDED]** No custom agent harness. Use existing runtimes inside the factory (Claude Code / Agent SDK today).
+- **[DECIDED]** No custom agent harness. Use existing runtimes inside the factory (the Claude Code CLI today; see authentication below).
+- **[DECIDED 2026-12-19] Authentication: the owner's Claude subscription through the unmodified Claude Code CLI** (`claude -p`, as `fx drive` does today). No pay-per-token API key for now. This wasn't recorded before; added on the owner's correction. Consequences under Anthropic's terms (high confidence; Sources: Claude Code legal and compliance):
+  - Subscription sign-in is meant for Claude Code and Anthropic's own apps. The Agent SDK and other harnesses (OpenCode etc.) need an API key or another provider, so DARDS stays on the CLI while it runs on the subscription.
+  - R5 experiments with other harnesses therefore need an API key, another provider or a local model (§17).
+  - In containers, use a token from `claude setup-token` (one year, scoped to inference only) instead of mounting the full sign-in folder [PROPOSED]. Some 2026 reports describe 401 errors with such tokens in containers, so test it early (medium confidence).
+  - Plan usage limits assume ordinary, individual use. Long unattended bench runs may hit them. R4 records usage; DARDS's API-equivalent cost stays as a comparable figure.
+  - Later company use: each user signs in with their own credentials; one person's subscription can't be shared.
 - **[DECIDED 2026-12-19] Stay open to any model and harness.** The factory must remain usable for different use cases with any model (cloud or local, open-weight included) or harness. This is a design constraint, not a blocker: adapters are built when a use case needs them (§17), and new code adds no avoidable coupling to one model or harness.
 - **[DECIDED]** Design task intake first, before sizing the other parts.
 - **[DECIDED]** Implementation basis is DARDS (Python, Claude-Code-native, local-first). Mastra Factory was considered; see §15.2.
@@ -47,7 +53,7 @@ Automate individual steps of software development, partly or fully, in a product
 4. **LLM checks can block, never clear a block.** An inferential check may block or escalate. It may never lift a block set by a deterministic check. When unsure, block. This also limits prompt injection: an injected LLM check can at worst fail to block or block wrongly, never approve. (synthesis, medium)
 5. **[DECIDED] Prevent before you detect; containers always.**
    - Each role gets only the write access it needs.
-   - Enforcement happens at container level: agents see only their worktree, a spending-limited API key and allowlisted network.
+   - Enforcement happens at container level: agents see only their worktree, an inference-only credential (§1, §6.3) and an allowlisted network.
    - Hooks and Claude Code's Bash sandbox are not security boundaries.
    - Frozen artifacts (ticket, spec, sealed tests) are read-only for build and review; their hashes are checked at every handoff (§9).
 6. **Independence where it matters.** The evaluator is separate from the coder. The reviewer judges and writes no tests. Hidden random inputs (§7) check the builder's code against data it never saw. (high)
@@ -124,6 +130,14 @@ A backend-only bugfix therefore gets no UX/UI reviewer. The core stations (intak
 | Review UX/UI | ✓ (spec) | – | – | ✓ | ✓ | – | – |
 | Orchestrator | ✓ | – | – | – | ✓ | **✓** | – |
 | Researcher | – | – | – | – | – | – | ✓ (tiered) |
+
+### 3.4 Human roles [DECIDED 2026-12-19]
+
+| Role | Decides | Today |
+|---|---|---|
+| Owner | Goals, design, priorities | the owner |
+| Developer (job approver) | Approves or rejects jobs; accepts new packages a job needs (scope: Q38) | the owner |
+| Factory manager (team lead or a designated person) | Manages the package allowlist | the owner |
 
 ## 4. Rules, ADRs and templates
 
@@ -383,8 +397,20 @@ Grafana panels link to the DARDS trace view by job id. Scrub secrets before anyt
   - `containers: false` switches containers off. Every factory run then starts with a warning that agents run without a container.
   - `factory/config.json` is already a protected path, so a job can't switch containers off. Inside the container it is also mounted read-only [PROPOSED].
   - Any OCI runtime works (Docker Engine, e.g. inside WSL2, or Podman). `docs/container.md` keeps the licence note: **Docker Desktop needs a paid subscription in companies with 250+ employees or $10M+ revenue**. The earlier "warn on Docker Desktop" idea is dropped.
-- **[DECIDED 2026-12-19] No web for agents** (Q7b): web access would open a prompt-injection channel. The container egress allowlist holds only the model API endpoint. The researcher is the only exception, isolated (§6.4) [same rule for all other agents: PROPOSED].
-  - Consequence: no package installs from inside an agent container → Q37.
+- **[DECIDED 2026-12-19] No web for agents** (Q7b): web access would open a prompt-injection channel. The researcher is the only exception, isolated (§6.4) [same rule for all other agents: PROPOSED].
+  - "Model API" means the Anthropic hosts the Claude Code CLI needs, whatever the billing (subscription or API key): `api.anthropic.com` for requests, `claude.ai` and `platform.claude.com` for sign-in and token refresh. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` removes the optional telemetry hosts. Egress allowlist = these hosts + the package source (below), nothing else.
+  - Egress filtering can't stop web search: Claude Code's WebSearch runs on Anthropic's servers. So WebSearch and WebFetch stay out of every agent's tool list (true in DARDS today), and a gate check fails any job whose agent definitions add them [PROPOSED].
+- **[DECIDED 2026-12-19] Package source with an allowlist** (Q37, option c). New packages are common. The developer accepts a package that isn't on the list; the factory manager manages the list (§3.4). Build, simplest first [PROPOSED]:
+  1. Allowlist file in Git, on a protected path: package, version, hash, who accepted it, when.
+  2. Wheelhouse: a host-side script downloads the allowlisted wheels with hashes into a folder mounted read-only into containers. Agents install with `pip install --no-index --find-links /wheelhouse --require-hashes`. The container needs no package network at all.
+  3. Team scale, later: devpi-server with a devpi-constrained index, or a bandersnatch filtered mirror, fed by the same allowlist.
+  - A list of allowed URLs alone isn't enough: the container would need egress to the file host that serves every PyPI package, and the list would miss transitive dependencies and file hashes. The list is the record; the wheelhouse or mirror enforces it.
+- **Dependency flow [PROPOSED]:**
+  1. The builder adds the package to the project's dependency file and reports it in `build.md`; the job parks as `needs-human: dependency`.
+  2. A deterministic host-side check (network to the package index only) resolves the package and its transitive dependencies. Per new package it shows age, maintainers, known vulnerabilities (pip-audit / OSV), licence, wheel availability and name similarity to popular packages (typosquatting).
+  3. The developer accepts or rejects. On accept, the script downloads the wheels with hashes and records who accepted them; the job resumes.
+  4. The factory manager reviews accepted packages and can remove them (scope: Q38).
+  - Wheels only where possible: installing a wheel runs no package code, while building from source runs the package's build scripts. Packages without wheels are built on the host in a throwaway container, then added as wheels. The code still runs when tests import it, which the container contains.
 - Load `.claude/` only from protected main; DARDS's gate already fails any job that edits `.claude/` or the factory.
 - **[DECIDED] Trust model:** probably only the owner submits work, but the design stays open to anyone. Treat issue and research content as untrusted regardless.
 
@@ -445,7 +471,7 @@ Mutation testing doesn't replace a holdout: it measures whether tests would noti
 
 ### 8.3 Tokenomics [PROPOSED]
 - Budget per weighted job, not per token. Rework is the main cost driver, so cost and first-pass yield move together.
-- **Levers:** DARDS `routing` models per risk; `max_cost_usd` per job; prompt caching; spending-limited keys in containers.
+- **Levers:** DARDS `routing` models per risk; `max_cost_usd` per job; prompt caching; on the subscription, plan usage limits cap spend; spending-limited API keys only if DARDS moves to API billing.
 
 ## 9. Provenance, gateway guards and stage replay
 
@@ -552,6 +578,10 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | Containers default on; run stops without a runtime; `containers: false` in config warns at every run start; any OCI runtime; licence note in docs (Q26, V2, corrected) | DECIDED |
 | 2026-12-19 | No web for the builder: injection risk; egress = model API only (Q7b) | DECIDED |
 | 2026-12-19 | O3 (configuration hash per run) is part of milestone 1 | DECIDED |
+| 2026-12-19 | Authentication: owner's Claude subscription via the unmodified Claude Code CLI; no API key for now (owner's correction; earlier "spending-limited API key" wording removed) | DECIDED |
+| 2026-12-19 | "Model API" egress = Anthropic hosts the CLI needs, independent of billing; WebSearch/WebFetch kept out of agent tool lists | DECIDED (gate check PROPOSED) |
+| 2026-12-19 | Dependencies: package source with allowlist (Q37 c); developer accepts new packages, factory manager manages the list | DECIDED (build PROPOSED) |
+| 2026-12-19 | Human roles: owner, developer (job approver), factory manager (§3.4) | DECIDED |
 
 ## 12. Owner notes → design (check of 2026-12-18)
 
@@ -583,7 +613,8 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 **Still open:**
 - **Q6 (later):** when to start the factory eval, and whether Harbor joins `fx bench` for end-to-end runs (§15.1).
 - ~~Q7b Builder web access~~ **Resolved 2026-12-19:** no; injection risk. Egress = model API only (§6.3).
-- **Q37 Dependencies without agent network (blocks milestone 1):** (a) the image holds the project's locked dependencies; a job that needs a new one stops BLOCKED and the human adds it; (b) the builder edits the dependency file, the job parks for human approval of the new dependency, then the driver rebuilds the image with network to the package index only; (c) a local package mirror (e.g. devpi, Verdaccio) serving only allowlisted packages. Note: installing a package runs its install code, so a new dependency is a supply-chain decision, not a formality.
+- ~~Q37 Dependencies without agent network~~ **Resolved 2026-12-19:** option (c), a package source with an allowlist; wheelhouse first (§6.3). Original options: (a) the image holds the project's locked dependencies; a job that needs a new one stops BLOCKED and the human adds it; (b) the builder edits the dependency file, the job parks for human approval of the new dependency, then the driver rebuilds the image with network to the package index only; (c) a local package mirror (e.g. devpi, Verdaccio) serving only allowlisted packages. Note: installing a package runs its install code, so a new dependency is a supply-chain decision, not a formality.
+- **Q38 Scope of a developer's acceptance:** does it add the package to the allowlist directly, or only unblock this job until the factory manager confirms?
 - **Q13b:** which telemetry pipeline: Claude Code OTel → Telegraf → InfluxDB, or DARDS writing metrics itself? Is Loki available in the company's Grafana?
 - ~~Q20b Auto-merge evidence~~ **Dropped 2026-12-19:** the human may switch `auto_merge` on at any time; KPIs only inform (§8.1).
 - **Q24 Job profiles:** should DARDS get per-type profiles (bugfix / feature / refactor / docs) that add or skip stations? Rule: never skip gate or acceptance tests for code changes.
@@ -849,6 +880,10 @@ Where Claude-specific features clearly win (e.g. prompt hooks for a quick live m
 
 ## Sources
 
+- Claude Code legal and compliance (authentication and credential use): https://code.claude.com/docs/en/legal-and-compliance
+- Claude Code network access requirements: https://code.claude.com/docs/en/network-config
+- `claude setup-token` (inference-only, one year): https://code.claude.com/docs/en/team
+- devpi-constrained: https://github.com/fschulze/devpi-constrained · bandersnatch filtering: https://bandersnatch.readthedocs.io/en/latest/filtering_configuration.html
 - DARDS repo: https://github.com/SamsonBold187-dev/dards
 - factory-sandbox: https://github.com/fayssal-elmofatiche/factory-sandbox
 - ZazenCodes Software Factory v2: https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code-v2
@@ -889,6 +924,10 @@ Where Claude-specific features clearly win (e.g. prompt hooks for a quick live m
 
 ## Changelog
 
+- **2026-12-19 · v0.11:**
+  - Authentication recorded: owner's subscription via the Claude Code CLI; "model API" egress clarified as billing-independent; API-key wording removed.
+  - Server-side WebSearch noted: tool lists, not egress, keep it out.
+  - Q37 resolved (package source with allowlist, wheelhouse first) with a dependency flow; new §3.4 human roles; new Q38.
 - **2026-12-19 · v0.10:**
   - Q7b resolved: no web for agents (injection risk); egress = model API only.
   - Container switch corrected (V2): default on, run stops without a runtime, warning at run start when switched off; Docker Desktop warning dropped.
