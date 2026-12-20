@@ -11,7 +11,8 @@
       "Edit(**/factory/jobs/**/job.json)",
       "Edit(**/factory/jobs/**/events.jsonl)",
       "Edit(**/factory/jobs/**/checks.md)",
-      "Edit(**/factory/jobs/**/merge-checks.md)"
+      "Edit(**/factory/jobs/**/merge-checks.md)",
+      "Edit(**/factory/jobs/**/transcripts/**)"
     ]
   }
 }

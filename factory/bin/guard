@@ -13,7 +13,7 @@ call is outside what the role may do:
                 factory/sweeps/<kind>.json: `job propose` files them
   Bash          no factory/bin/job or route (the orchestrator moves state),
                 no GitHub CLI, no push to the base branch or forced push, no writing into
-                factory/jobs/ through the shell, and for every role except
+                factory/jobs/ (the kept transcripts included) through the shell, and for every role except
                 the builder no command that changes the branch
 
 This is a seat belt, not a sandbox: a shell can be made to do almost anything.
@@ -47,7 +47,7 @@ OWN_FILE = {
 # `git`, then any options that come before the subcommand: git -C <dir> push, git -c k=v commit.
 GIT = (r"""\bgit(?:\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|--(?:git-dir|work-tree|namespace)(?:=|\s+)\S+"""
        r"""|--[a-z][a-z-]*(?:=\S+)?|-[a-zA-Z]))*\s+""")
-RECORDS = r"(?:job\.json|events\.jsonl|(?:merge-)?checks\.(?:md|log))"
+RECORDS = r"(?:job\.json|events\.jsonl|(?:merge-)?checks\.(?:md|log)|transcripts/[^\s|;&]*)"
 
 ALWAYS = [
     (r"(^|[\s;&|(])gh\s", "the factory runs without GitHub; issues and merges are factory/bin/job's"),

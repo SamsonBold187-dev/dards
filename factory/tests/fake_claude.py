@@ -13,7 +13,8 @@ json` prints. What it writes comes from the plan in FAKE_PLAN (JSON):
   hang       {"<agent>": n}: the first n calls sleep until they are killed
   sleep      seconds every call takes                    (default 0)
   tokens     input tokens each call reports, on claude-opus-5-5, in a session
-             transcript laid out like the one `claude -p` writes (default none)
+             transcript laid out like the one `claude -p` writes, with one Read
+             of issue.md (default none)
 
 Every call is appended to calls.jsonl next to the plan: agent, job, argv, prompt,
 pid, start and end times.
@@ -89,9 +90,11 @@ def session_transcript(folder, prompt, session, tokens):
     d = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo))
     d.mkdir(parents=True, exist_ok=True)
     usage = {"input_tokens": tokens, "output_tokens": 0}
+    read = {"type": "tool_use", "name": "Read", "input": {"file_path": str(folder / "issue.md")}}
     entries = [{"type": "queue-operation"},
                {"type": "user", "message": {"role": "user", "content": prompt}},
-               {"type": "assistant", "message": {"id": session, "model": "claude-opus-5-5", "usage": usage}}]
+               {"type": "assistant", "message": {"id": session, "model": "claude-opus-5-5", "usage": usage,
+                                                 "content": [read]}}]
     (d / f"{session}.jsonl").write_text("".join(json.dumps(e) + "\n" for e in entries))
 
 

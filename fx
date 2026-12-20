@@ -1091,6 +1091,7 @@ COMMANDS = [
      "  fx bench report <bench>\n"
      "`fx bench run` is not built yet: it needs the deterministic driver loop."),
     ("show", "a waiting job: the decision, the change, your options", None),
+    ("trace", "a job's history: each agent's inputs, transcript and files read, the driver's notes", None),
     ("answer", "answer the question a job asked, so it can go on",
      "For a job that waits in `needs-info`: your words are posted on the issue as the\n"
      "answer. Write them after the job, pipe them in, or leave them out to type them in\n"
@@ -1146,7 +1147,7 @@ def build_parser():
     made["unqueue"].add_argument("issue", help="the issue's ref, as `fx issues` shows it")
     made["new"].add_argument("title", help="a short imperative title, in quotes")
     made["new"].add_argument("words", nargs="*", help="the request; left out, it comes from stdin or your editor")
-    for name in ("show", "answer", "approve", "feedback", "reject", "retry", "park"):
+    for name in ("show", "trace", "answer", "approve", "feedback", "reject", "retry", "park"):
         made[name].add_argument("job", help="a job id, or its issue's ref")
     for name, what in (("answer", "your answer"), ("feedback", "what should change"), ("reject", "why it is dropped"),
                        ("park", "why it is stopped")):
@@ -1200,8 +1201,8 @@ def dispatch(ns):
         return cmd_status()
     if cmd == "watch":
         return cmd_watch()
-    if cmd == "show":
-        return job("show", ns.job)
+    if cmd in {"show", "trace"}:
+        return job(cmd, ns.job)
     if cmd == "bench":
         return subprocess.run(portable.script(FACTORY / "bin" / "bench", *ns.args), cwd=REPO).returncode
     if cmd == "retro":

@@ -431,6 +431,77 @@ def test_cost_counts_a_prompt_that_spells_the_folder_with_forward_slashes(sb):
     assert sb.state(job_id)["cost_usd"] == 4.0
 
 
+# ---- Agent runs: what each agent started from, read and did ---------------------
+
+
+def events_of(sb, job_id):
+    return [json.loads(x) for x in (sb.dir(job_id) / "events.jsonl").read_text().splitlines()]
+
+
+def session(sb, run_id, tool_calls=(), subagent=False):
+    """A transcript where Claude Code writes it: a headless session, or a subagent of session s1."""
+    import re
+    project = sb.cfg / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(sb.repo.resolve()))
+    path = project / "s1" / "subagents" / f"agent-{run_id}.jsonl" if subagent else project / f"{run_id}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    calls = [{"type": "tool_use", "name": name, "input": args} for name, args in tool_calls]
+    entries = [{"type": "user", "message": {"content": "Job: x."}},
+               {"type": "assistant", "message": {"content": calls}}]
+    path.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+    return path
+
+
+def test_spawn_records_the_job_folder_an_agent_starts_from(sb):
+    import hashlib
+    job_id = sb.job("create", sb.issue()).stdout.strip()
+    sb.intake(job_id)
+    sb.job("spawn", job_id, "spec-writer")
+    e = events_of(sb, job_id)[-1]
+    assert e["event"] == "spawn" and e["agent"] == "spec-writer"
+    assert e["inputs"]["intake.md"] == hashlib.sha256((sb.dir(job_id) / "intake.md").read_bytes()).hexdigest()
+    assert "issue.md" in e["inputs"] and not {"job.json", "events.jsonl"} & set(e["inputs"])
+
+
+def test_ran_keeps_the_transcript_and_the_files_the_agent_read(sb):
+    job_id = sb.job("create", sb.issue()).stdout.strip()
+    source = session(sb, "sess-1", [("Read", {"file_path": "/w/issue.md"}),
+                                    ("Grep", {"pattern": "x", "path": "/w/dayahead"}),
+                                    ("Bash", {"command": "cat /w/spec.md"}),
+                                    ("Read", {"file_path": "/w/issue.md"})])
+    sb.job("ran", job_id, "intake", "sess-1")
+    session(sb, "a77", subagent=True)
+    sb.job("ran", job_id, "builder", "a77")
+    first, second = events_of(sb, job_id)[-2:]
+    assert first["transcript"] == "transcripts/01-intake.jsonl"
+    assert second["transcript"] == "transcripts/02-builder.jsonl"
+    assert (sb.dir(job_id) / first["transcript"]).read_text() == source.read_text()
+    assert first["read"] == ["/w/issue.md", "/w/dayahead"] and second["read"] == []
+
+
+def test_ran_without_a_transcript_warns_and_never_stops_the_job(sb):
+    job_id = sb.job("create", sb.issue()).stdout.strip()
+    res = sb.job("ran", job_id, "intake", "gone")
+    assert res.returncode == 0 and "no transcript" in res.stderr
+    assert events_of(sb, job_id)[-1]["transcript"] is None
+    assert sb.job("ran", job_id, "intake", "../x", check=False).returncode == 1
+
+
+def test_trace_shows_transitions_agent_runs_and_notes(sb):
+    job_id = sb.job("create", sb.issue()).stdout.strip()
+    sb.job("spawn", job_id, "intake")
+    sb.intake(job_id)
+    session(sb, "sess-1", [("Read", {"file_path": "/w/issue.md"})])
+    sb.job("ran", job_id, "intake", "sess-1")
+    sb.job("note", job_id, stdin="resumed intake once: its file was missing\n")
+    sb.route(job_id)
+    sb.job("advance", job_id, "spec")
+    out = sb.job("trace", job_id).stdout
+    assert "start intake: " in out and "new or changed: issue.md" in out
+    assert "end intake: transcript transcripts/01-intake.jsonl" in out and "read /w/issue.md" in out
+    assert "note: resumed intake once: its file was missing" in out and "intake -> spec" in out
+    assert sb.job("note", job_id, stdin="  \n", check=False).returncode == 1
+
+
 def test_a_merged_job_survives_a_worktree_git_already_dropped(sb):
     """Windows can refuse to delete a folder a process still has open. Git then
     forgets the worktree but the folder stays; that must not stop the job or the queue."""
@@ -971,6 +1042,8 @@ def test_guard_blocks_shell_writes_to_the_factorys_records(sb):
     assert run_guard(sb, "builder", "cd somewhere && echo {} >> job.json") == 2
     assert run_guard(sb, "builder", "cp /tmp/fake round-1/merge-checks.md") == 2
     assert run_guard(sb, "builder", "rm events.jsonl") == 2
+    assert run_guard(sb, "builder", "echo {} > factory/jobs/001-x/transcripts/01-builder.jsonl") == 2
+    assert run_guard(sb, "reviewer", "cd factory/jobs/001-x && cp /tmp/x transcripts/03-builder.jsonl") == 2
     # Reading them is fine, also with a redirect elsewhere on the line.
     assert run_guard(sb, "reviewer", "grep GATE round-1/checks.md 2>/dev/null") == 0
     assert run_guard(sb, "reviewer", "cat round-1/checks.md | head -5") == 0

@@ -48,7 +48,10 @@ python3 -m pytest -q
 approve, one branch per issue. An approved branch is merged into `main` on
 `origin`, a repository on disk next to the checkout; there are no pull
 requests. State is in
-`factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Checks:
+`factory/jobs/` (gitignored); `factory/bin/job` is its only writer. Each
+agent run is recorded there (`job spawn`, `job ran`, `job note`: the inputs
+it started from, its transcript in `transcripts/`, the orchestrator's reasons);
+`./fx trace <job>` prints it. Checks:
 `factory/checks.sh`. Dashboard: `./fx up`, or `cd factory && python3 -m http.server 8765 --bind 127.0.0.1`,
 then open http://localhost:8765/dashboard.html.
 
