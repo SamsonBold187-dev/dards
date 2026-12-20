@@ -399,7 +399,7 @@ const JOBS = REPLAY ? 'replay/' : 'jobs/'
 let clock = null
 const nowMs = () => clock ? Date.parse(clock.now) : Date.now()
 const COLUMNS = [
-  { label: 'Intake', who: 'intake · fable', stages: ['intake', 'needs-info'] },
+  { label: 'Intake', who: 'intake · opus', stages: ['intake', 'needs-info'] },
   { label: 'Spec', who: 'spec-writer · opus', stages: ['spec'] },
   { label: 'Build', who: 'builder · gate', stages: ['build', 'gate'] },
   { label: 'Review', who: 'routed reviewers', stages: ['review'] },

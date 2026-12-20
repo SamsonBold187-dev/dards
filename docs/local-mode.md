@@ -12,7 +12,7 @@ The scripts are tested on macOS, on Ubuntu 22.04 and 24.04, and on Windows,
 either natively (see [Windows without WSL](#windows-without-wsl)) or in WSL. You need:
 
 - git and Python 3.10 or later, with pytest and ruff
-- Claude Code 2.1.257 or later, on a plan that includes Fable (intake runs on it)
+- Claude Code 2.1.257 or later, signed in (a Pro or Max subscription covers every model the default config uses)
 - Optional, for issues that change the web page: the
   [`agent-browser`](https://github.com/vercel-labs/agent-browser) CLI, a
   browser and `lsof`. The builder and the UX and UI reviewers use them to look
