@@ -1,4 +1,14 @@
-# factory-sandbox
+# DARDS
+
+**Development Automation, Review & Deployment System.** DARDS starts from
+[factory-sandbox](https://github.com/fayssal-elmofatiche/factory-sandbox), which
+installs [ZazenCodes' Software Factory v2](https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code-v2)
+on a demo app. Its first stage makes every agent decision traceable: what each
+agent started from, what it read and did, and why the orchestrator moved on.
+See [Origin and credits](#origin-and-credits). The text below describes the
+factory as DARDS inherits it.
+
+## factory-sandbox
 
 A small, working demo of an AI software factory built on [Claude Code](https://claude.com/claude-code).
 A written request goes in, and a tested, reviewed code change comes out. Every
@@ -446,8 +456,18 @@ PORT=8001 python3 -m dayahead.web  # prices page on http://127.0.0.1:8001/
 - `docs/presentation.html`, `docs/architecture.html`, `docs/local-mode.md` and
   `docs/container.md` are new.
 
+## Origin and credits
+
+- **Software Factory v2** by ZazenCodes: the factory itself.
+  [zazencodes-season-3](https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code-v2)
+- **factory-sandbox**: the factory installed and extended for the dayahead
+  demo app. DARDS keeps its full commit history.
+  [fayssal-elmofatiche/factory-sandbox](https://github.com/fayssal-elmofatiche/factory-sandbox)
+- **DARDS** adds to both; [NOTICE](NOTICE) says who holds which copyright.
+
 ## Licence
 
 The factory is © ZazenCodes and licensed under the
 [GNU General Public License v3](LICENSE). This repository, including the
-modifications above and the dayahead app, is distributed under the same licence.
+modifications above, the dayahead app and the changes made for DARDS, is
+distributed under the same licence.

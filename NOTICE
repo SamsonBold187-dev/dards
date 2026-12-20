@@ -1,0 +1,26 @@
+DARDS: Development Automation, Review & Deployment System
+
+DARDS is a modified version of other people's work, distributed under the
+GNU General Public License v3 (see LICENSE). It builds on:
+
+  Software Factory v2
+    Copyright (C) ZazenCodes
+    https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code-v2
+    The factory: the orchestration skill, the agents, the job state machine,
+    the gate and the guard.
+
+  factory-sandbox
+    https://github.com/fayssal-elmofatiche/factory-sandbox
+    The factory installed and extended for the dayahead demo app: the local
+    tracker and origin, the deterministic driver, acceptance tests, budgets,
+    sweeps, retros, the dashboard and the docs. DARDS starts from this
+    repository and keeps its full commit history.
+
+Modifications for DARDS
+    Copyright (C) 2026 Kristian Berch
+    Files changed for DARDS are listed by the git history from the commit
+    that adds this NOTICE onwards.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3. It is distributed WITHOUT ANY WARRANTY; see LICENSE.
