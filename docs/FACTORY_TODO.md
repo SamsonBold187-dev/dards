@@ -1,6 +1,6 @@
 # FACTORY_TODO.md — DARDS todo register
 
-> Living register. Version 0.5 · 2026-12-19 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
+> Living register. Version 0.6 · 2026-12-24 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
 > Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
 
 ## Status legend (recommended wording; MoSCoW in brackets)
@@ -59,9 +59,9 @@ Learning and research platform: the main value is understanding how an agentic f
 ### A. Repo housekeeping
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| A1 | PR #1: start DARDS from factory-sandbox (name, NOTICE, credits) | repo | `docs/dards-origin` | `in review` → merge | — |
-| A2 | PR #2: agent provenance (`job spawn/ran/note`, `fx trace`) | repo | `feat/agent-provenance` | `in review` → merge after C3 | C3 |
-| A3 | PR #3: intake on Opus instead of Fable | repo | `chore/intake-opus` | `in review` (your call) | — |
+| A1 | PR #1: start DARDS from factory-sandbox (name, NOTICE, credits) | repo | `docs/dards-origin` | `done` (merged 2026-12-20) | — |
+| A2 | PR #2: agent provenance (`job spawn/ran/note`, `fx trace`) | repo | `feat/agent-provenance` | `done` (merged 2026-12-20) | C3 |
+| A3 | PR #3: intake on Opus instead of Fable | repo | `chore/intake-opus` | `done` (merged 2026-12-20) | — |
 | A4 | Open a PR for the design docs | this chat | `docs/factory-design` | `must` | — |
 | A5 | Add `docs/FACTORY_*.md` to `protected_paths` | §4.2 | `factory/config.json` | `must` | A4 |
 
@@ -148,6 +148,20 @@ Learning and research platform: the main value is understanding how an agentic f
 | M-rule | "No new avoidable coupling" for new code | §17.4 | all new code | `active rule` | — |
 | M-cred | Credential for R5 harness experiments: API key, other provider or local model (the subscription works only with the Claude Code CLI) | §1, R5 | — | `want` | an R5 experiment |
 
+### K. Run reliability and task size (added 2026-12-24)
+Plans: [plan-run-reliability.md](plan-run-reliability.md), [plan-context-forecast.md](plan-context-forecast.md). Order of all steps: [plan-implementation.md](plan-implementation.md).
+
+| ID | Todo | Source | Where | Proposed | Depends on |
+|---|---|---|---|---|---|
+| L1 | Cost cap: prices for the 5.6 models; unknown models at the highest price | plan-run-reliability §2 | `config.json`, `job` | `must` | — |
+| L2 | Run records `runs.jsonl` and `./fx metrics` | §6 | `job`, `drive`, `fx` | `must` | O3 |
+| L3 | Wall, idle and budget limits; session id before start; exit reasons; recovery | §2, §3 | `drive`, `job` | `must` | L2 |
+| L4 | Builder checkpoints, machine handoff, continuation | §4 | `builder.md`, `guard`, `gate`, `drive` | `must` | L3 |
+| L5 | `docs/decisions/` from `build.md` at merge | §4.6 | `job` | `next` | Q40 |
+| L6 | Handoff trigger on context size | §5 | `drive`, hook | `on hold` | L2 data |
+| L7 | Task shaping rules and context forecast (logging only) | plan-context-forecast | prompts, new `forecast` | `next` | L2 |
+| L8 | Gate runs in a container | plan-implementation step 6 | `gate`, `Runner` | `on hold` | Q41 |
+
 ## Decisions still open
 | Q | Question | Blocks |
 |---|---|---|
@@ -157,6 +171,10 @@ Learning and research platform: the main value is understanding how an agentic f
 | Q25 | Weighting of merged jobs | P2 |
 | Q27 | Keep `fx sweep` as a manual tool? | E5 |
 | Q30 | Monitor layers A/B | S3 |
+| Q39 | Only the builder writes handoffs? | L4 |
+| Q40 | One decisions file per merged job? | L5 |
+| Q41 | Gate in a container too? | L8 |
+| Q42 | Drop native Windows support once containers work? | — |
 
 ## Interpretations to verify (possible misunderstandings)
 | # | Recorded as | Ask |
@@ -170,6 +188,7 @@ Learning and research platform: the main value is understanding how an agentic f
 | V7 | Interview produces an issue, the spec writer still writes the spec | **Confirmed** (Q31 resolved) |
 
 ## Changelog
+- **2026-12-24 · v0.6:** A1 to A3 done. New section K (L1 to L8) from the owner's request for time limits, session resume, checkpoints, handoffs, metrics and context forecasting; statuses proposed. New Q39 to Q42. Implementation order moved to `plan-implementation.md`.
 - **2026-12-19 · v0.5:** Authentication recorded (subscription via the CLI). Q37 resolved: package source with allowlist; S4 detailed; new S5 (no web tools gate check), S6, M-cred; new Q38.
 - **2026-12-19 · v0.4:** Q7b resolved (no web for agents; injection risk). V2 corrected (config switch, warning when off, stop without runtime). O3 moved into milestone 1. New S4 and Q37 (dependencies without network), which now block milestone 1.
 - **2026-12-19 · v0.3:** Research questions R1–R5 agreed (Q36), R5 added by the owner. Containers moved into milestone 1 (Q35); Q7b now blocks it. New items P5, P6. M1, M2, M6 moved to `next` for R5. Proposed order of `next`; O3 proposed for milestone 1.
