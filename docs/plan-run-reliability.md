@@ -230,8 +230,8 @@ of 367K tokens, force it at 85%. Switchable with `auto_handoff`.
   to reach a clean point by itself.
 - **Fixed base.** Anthropic can change the default per model or version. `drive`
   therefore starts every agent with `--autocompact 400k`, so the base stays true.
-- **Validation.** `./fx config` rejects the value and `drive` refuses to start unless 10 ≤ push < force ≤ 90 and the
-  base is at most 367K.
+- **Validation.** `./fx config` rejects the value and `drive` refuses to
+  start unless 10 ≤ push < force ≤ 90 and the base is at most 367K.
 - **Off** means: no request, no forced stop. Checkpoints (4.2) and crash recovery
   still work, and compactions are counted.
 - The trigger covers the builder only (Q39). Another agent that gets this long
@@ -250,17 +250,17 @@ replace this: its `context_window` holds the window size, not the tokens used
 that. The driver writes the stage (`push` or `force`) to the marker
 `factory/jobs/.drive/<session>.handoff`.
 
-**Push, from 70%**
+**Push, from `auto_handoff_push_percent`** (70%)
 
 1. A `PostToolUse` hook (`factory/bin/handoff-signal`) sees the marker and tells
    the agent: finish the criterion you are on, then commit, push, write the
    handoff and stop. If the whole job is nearly done, finish it instead
    **[spike]**.
-2. All tools stay available. The hook repeats the request at 75% and 80%, not
-   after every call.
+2. All tools stay available. The hook repeats the request every 5 percentage
+   points until the force stage (75% and 80% by default), not after every call.
 3. The Stop hook lets the agent stop with a valid handoff, even if checks fail.
 
-**Force, from 85%**
+**Force, from `auto_handoff_force_percent`** (85%)
 
 4. The guard allows only reading, `git status/diff/add/commit/push` and writing
    the handoff file. Every other call is denied with the reason "hand off now:
