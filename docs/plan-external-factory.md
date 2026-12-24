@@ -1,6 +1,7 @@
 # Plan: the factory outside the target repository
 
-**Status:** proposal, not started. Written 2026-12-20.
+**Status:** proposal, not started. Written 2026-12-20, updated 2026-12-24
+(native Windows support dropped).
 
 DARDS inherits a factory that is *installed into* the repository it works on:
 the agents, the scripts, the job state and the demo app `dayahead` share one
@@ -41,7 +42,8 @@ The seams that already exist and should be kept: the tracker adapters
    file, nobody but `job` writes state, no push to the base, no force push.
 4. Both ways of running stay: interactive `/factory run` in Claude Code and
    headless `fx drive`.
-5. Works on Windows without WSL (the operator uses Windows only).
+5. Runs on Linux. On a Windows machine that means WSL2 or containers; native
+   Windows is not supported (owner's decision, 2026-12-24).
 6. Upgrading the factory is one step, not one per target.
 7. `dayahead` stays as the first target: its domain can be judged by the
    operator, which makes it a good oracle for agent quality.
@@ -71,8 +73,8 @@ a config into each target, and can update them later.
   upgrade is skipped or a vendored file is edited by hand. Diff noise in the
   target on every upgrade.
 - **Variant, git submodule:** the target pins DARDS as a submodule. Same
-  drift and guard problems; submodules are awkward on Windows and for agents
-  working in worktrees.
+  drift and guard problems; submodules are awkward for agents working in
+  worktrees.
 
 ### C. External engine + Claude Code plugin + thin target manifest (proposed)
 
@@ -87,8 +89,7 @@ a config into each target, and can update them later.
 
 - **For:** meets all seven requirements. Most of `guarded_paths` goes away,
   because no factory file is left in the target for an agent to touch. The
-  factory becomes a normal repository that can run its own tests in CI. Entry
-  points replace `fx.cmd` and the Git Bash detour on Windows.
+  factory becomes a normal repository that can run its own tests in CI.
 - **Against:** the largest change. Plugin-provided agents may not declare
   `hooks`, `mcpServers` or `permissionMode` in their frontmatter, and every
   DARDS agent relies on a frontmatter `PreToolUse` guard (the builder also on a
@@ -131,7 +132,6 @@ works in containers and answers with pull requests.
 | Checks from target `main` | yes | yes | yes, if the gate reads `origin/<base>` | same as C | same as C |
 | Interactive `/factory run` | yes | yes | yes | **no** | no |
 | Per-agent hooks keep working | yes | yes | **no**, one dispatching hook | yes | depends |
-| Windows | Git Bash | Git Bash | native entry points | native | n/a |
 | Effort | none | medium | high | medium | very high |
 | Learning value for DARDS | low | low | high | medium | high, later |
 
@@ -190,7 +190,7 @@ The riskiest assumptions, checked before anything is moved:
 4. `claude -p --agent <plugin>:<name>` starts a plugin agent headless.
 
 **Done when:** a throwaway plugin with an `intake` agent and a guard that only
-logs `agent_type` passes 1 to 4 on Windows and Linux. If 1 or 2 fails, stop
+logs `agent_type` passes 1 to 4 on Linux, also inside a container. If 1 or 2 fails, stop
 and choose B or D.
 
 ### Phase 1: find the target instead of assuming it
@@ -242,7 +242,7 @@ separate repository.
 - `pyproject.toml` for DARDS with console entry points (`dards`, or `fx` kept
   as an alias).
 - `uv tool install dards` from the repository, later from a release.
-- The factory's own tests run in CI on Windows and Linux.
+- The factory's own tests run in CI on Linux.
 
 **Done when:** a machine with only `uv`, git and Claude Code runs a demo issue
 against the dayahead repository.
