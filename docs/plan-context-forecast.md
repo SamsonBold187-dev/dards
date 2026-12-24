@@ -32,11 +32,11 @@ confidence; measured in phase 2).
 
 | Target | Limit | Why |
 |---|---|---|
-| Context need of the builder | the handoff trigger, 257K ([plan-run-reliability.md](plan-run-reliability.md) section 5) | Early handoff |
-| Job cost | `max_cost_usd` ($5 today, Q43) | Probably binds first |
+| Context need of the builder | the handoff push at 257K ([plan-run-reliability.md](plan-run-reliability.md) section 5) | Early handoff |
+| Job usage (tokens, API-equivalent cost) | none on the subscription; reported only | Comparison (R4), share of the plan's limits |
 
-**Context need, not `context_peak`.** The trigger cuts every session at 257K, so
-the observed peak would hide how big a job really was. For a job with handoffs:
+**Context need, not `context_peak`.** The trigger ends sessions between 257K
+and 312K, so the observed peak would hide how big a job really was. For a job with handoffs:
 `need = peak of session 1 + Σ (peak − start) of the later sessions`.
 
 ## 3. Method: reference class forecasting
@@ -82,12 +82,12 @@ build` after the spec is sealed. It writes `forecast.json`.
 
 | Size | 80% bound | Action |
 |---|---|---|
-| S | ≤ 128K (half the trigger) | build |
-| M | ≤ 257K (the trigger) | build |
+| S | ≤ 128K (half the push threshold) | build |
+| M | ≤ 257K (the push threshold) | build |
 | L | ≤ 480K (about two sessions) | build; one handoff expected, the prompt names a good point for it |
-| XL | > 480K, or cost bound > cap | park as `needs-human: size` |
+| XL | > 480K | park as `needs-human: size` |
 
-The limits follow `auto_handoff_percent` and `auto_handoff_base_tokens`. With
+The limits follow `auto_handoff_push_percent` and `auto_handoff_base_tokens`. With
 `auto_handoff: false`, L means one expected compaction.
 
 For XL a person chooses: split, raise the limit for this job, or run anyway.

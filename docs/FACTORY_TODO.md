@@ -1,6 +1,6 @@
 # FACTORY_TODO.md — DARDS todo register
 
-> Living register. Version 0.7 · 2026-12-24 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
+> Living register. Version 0.8 · 2026-12-24 · goal, research questions, milestone 1 and status words **agreed**; other statuses and the order of `next` are proposals.
 > Sources: `docs/FACTORY_DESIGN.md` (§ references), the DARDS repo (open PRs, "not built yet" notes), open questions (Qnn).
 
 ## Status legend (recommended wording; MoSCoW in brackets)
@@ -153,12 +153,12 @@ Plans: [plan-run-reliability.md](plan-run-reliability.md), [plan-context-forecas
 
 | ID | Todo | Source | Where | Proposed | Depends on |
 |---|---|---|---|---|---|
-| L1 | Cost cap: prices for the 5.6 models; unknown models at the highest price | plan-run-reliability §2 | `config.json`, `job` | `must` | — |
+| L1 | Stay on the subscription: no dollar cap, refuse API keys and other paid credentials; prices for the 5.6 models as comparison figure | plan-run-reliability §2 | `config.json`, `drive`, `fx`, `job`, `container.md` | `must` | — |
 | L2 | Run records `runs.jsonl` and `./fx metrics` | §6 | `job`, `drive`, `fx` | `must` | O3 |
-| L3 | Wall, idle and budget limits; session id before start; exit reasons; recovery | §2, §3 | `drive`, `job` | `must` | L2 |
+| L3 | Wall and idle limits; session id before start; exit reasons; recovery | §2, §3 | `drive`, `job` | `must` | L2 |
 | L4 | Builder checkpoints, machine handoff, continuation | §4 | `builder.md`, `guard`, `gate`, `drive` | `must` | L3 |
 | L5 | `docs/decisions/` from `build.md` at merge | §4.6 | `job` | `next` | Q40 |
-| L6 | Forced handoff at 70% of 367K tokens, switch `auto_handoff` | §5 | `drive`, `guard`, `gate`, new `handoff-signal`, `config.json` | `must` (decided) | L3, L4, Q43 |
+| L6 | Handoff trigger: push at 70%, force at 85% of 367K tokens, switch `auto_handoff` | §5 | `drive`, `guard`, `gate`, new `handoff-signal`, `config.json` | `must` (decided) | L3, L4 |
 | L7 | Task shaping rules and context forecast (logging only) | plan-context-forecast | prompts, new `forecast` | `next` | L2 |
 | L8 | Gate runs in a container | plan-implementation step 6 | `gate`, `Runner` | `must` (decided) | S1 |
 | L9 | Drop native Windows support | plan-implementation step 6b | CI, `fx.cmd`, `portable.py`, docs | `next` (decided) | S1, L8 |
@@ -173,7 +173,6 @@ Plans: [plan-run-reliability.md](plan-run-reliability.md), [plan-context-forecas
 | Q27 | Keep `fx sweep` as a manual tool? | E5 |
 | Q30 | Monitor layers A/B | S3 |
 | Q40 | One decisions file per merged job? | L5 |
-| Q43 | Raise `max_cost_usd` (about $12), so the budget limit doesn't stop the builder before the handoff trigger? | L6 |
 
 ## Interpretations to verify (possible misunderstandings)
 | # | Recorded as | Ask |
@@ -187,6 +186,7 @@ Plans: [plan-run-reliability.md](plan-run-reliability.md), [plan-context-forecas
 | V7 | Interview produces an issue, the spec writer still writes the spec | **Confirmed** (Q31 resolved) |
 
 ## Changelog
+- **2026-12-24 · v0.8:** L6 in two stages (push 70%, force 85%). Q43 dropped: it contradicted the decision of 2026-12-19 to run on the subscription. L1 changed from repairing the dollar cap to removing it and refusing paid credentials.
 - **2026-12-24 · v0.7:** Owner's answers: Q39 yes (only the builder writes handoffs), Q41 yes (gate in a container), Q42 yes (no native Windows support once containers work). L6 is now a decided, forced trigger at 70% of 367K tokens instead of a conditional one. New L9, new Q43.
 - **2026-12-24 · v0.6:** A1 to A3 done. New section K (L1 to L8) from the owner's request for time limits, session resume, checkpoints, handoffs, metrics and context forecasting; statuses proposed. New Q39 to Q42. Implementation order moved to `plan-implementation.md`.
 - **2026-12-19 · v0.5:** Authentication recorded (subscription via the CLI). Q37 resolved: package source with allowlist; S4 detailed; new S5 (no web tools gate check), S6, M-cred; new Q38.

@@ -27,7 +27,8 @@ The decisions of 2026-12-18 and 2026-12-19 lived on the unmerged branch
 | Containers for every agent run | a manual recipe only | S1, C4 | 6 |
 | Interview creates issues | missing | I1 to I3 | 8 |
 | Package allowlist | missing | S4 | 9 |
-| Forced handoff at 70%, `auto_handoff` (2026-12-24) | missing | L6 | 7 |
+| Subscription only, no extra cost (2026-12-19) | a $5 cap on a figure that is no bill; no check for an API key | L1 | 1 |
+| Handoff: push at 70%, force at 85%, `auto_handoff` (2026-12-24) | missing | L6 | 7 |
 | Gate in a container (2026-12-24) | runs on the host | L8 | 6 |
 | No native Windows support (2026-12-24) | `fx.cmd`, Windows branches, Windows CI jobs | L9 | 6b |
 
@@ -54,17 +55,23 @@ the documents it names first. Stop before anything section 2 reserves for me.`
 
 ## 3. Steps
 
-### Step 1: the cost cap sees every model
+### Step 1: stay on the subscription
 
-*Files:* `factory/config.json`, `factory/bin/job`, `factory/bin/bench`.
-Smallest step, and the cap is blind until it lands.
+*Files:* `factory/config.json`, `factory/bin/job`, `drive`, `bench`, `fx`,
+`docs/container.md`. Spec: billing part of section 2 in
+[plan-run-reliability.md](plan-run-reliability.md).
 
-1. Add prices for `claude-opus-5-6` and `claude-sonnet-5-6` (same as 5.5,
-   checked 2026-12-24).
-2. Charge an unknown model at the highest price in the table; keep the warning.
+1. `max_cost_usd: null`. The code already treats that as no cap.
+2. `drive` and `fx doctor` refuse to start when an API key or another paid
+   credential would be used, unless `max_cost_usd` holds a number.
+3. `docs/container.md` recommends the subscription sign-in or
+   `CLAUDE_CODE_OAUTH_TOKEN` instead of `-e ANTHROPIC_API_KEY`.
+4. Prices for `claude-opus-5-6` and `claude-sonnet-5-6` (same as 5.5, checked
+   2026-12-24); an unknown model at the highest price. Only for the comparison
+   figure.
 
-*Done when:* a test with an unknown model and enough tokens is refused by
-`job advance`.
+*Done when:* with `ANTHROPIC_API_KEY` set, `drive` stops before any agent starts;
+without it, a demo job above $5 API-equivalent keeps running.
 
 ### Step 2: decided configuration
 
@@ -134,7 +141,7 @@ owner's sign-in and some plan usage).
    Today's behaviour is its first implementation (todo M1, pulled forward).
    Without it, step 6 rewrites the time limits: killing the `docker run` client
    does not reliably stop the container.
-2. Session id before start, wall and idle limits, budget flag, exit reasons,
+2. Session id before start, wall and idle limits, exit reasons,
    recovery ladder, attempts counted from `runs.jsonl`.
 
 *Done when:* the first four tests of section 9 there pass, and one real builder,
@@ -182,20 +189,21 @@ from that check in `fx doctor`. The pull request lists every deleted file.
 
 *Files:* `builder.md`, `guard`, `gate`, `drive`, `job`, `config.json`, new
 `handoff-signal`. Spec: sections 4 and 5 of
-[plan-run-reliability.md](plan-run-reliability.md). **Run spike SP2 first**, and
-settle Q43 (cost cap), or the budget limit stops the builder before the trigger.
+[plan-run-reliability.md](plan-run-reliability.md). **Run spike SP2 first.**
 
 1. Builder checkpoint per criterion, `job check-handoff`, machine handoff,
    continuation without a new round.
-2. The forced handoff at 70% of 367K tokens with the switch `auto_handoff`.
+2. The handoff trigger: push at 70%, force at 85% of 367K tokens, switch
+   `auto_handoff`.
 3. `## Decisions` in `build.md`, copied to `docs/decisions/` at merge (Q40).
 
 Two pull requests: 1 and 3, then 2.
 
 *Done when:* a builder killed after its second criterion is continued by a new
 session that does not redo the first two; and with the base set low for the test,
-a real builder hands off at 70% and its successor finishes the round, while
-`auto_handoff: false` leaves the same job alone.
+a real builder hands off by itself after the push, is made to at the force stage,
+and its successor finishes the round, while `auto_handoff: false` leaves the same
+job alone.
 
 ### Step 8: interview
 
@@ -245,10 +253,10 @@ cheaply.
 |---|---|---|
 | Q38 | Does a developer's acceptance add a package to the allowlist directly? | open since 2026-12-19; blocks step 9 |
 | Q40 | `docs/decisions/<job-id>.md` per merged job? | yes, only when a real decision was made (medium) |
-| Q43 | Raise `max_cost_usd` from $5 to about $12 together with the trigger? | yes (medium on the need, low on the number); replace it with p90 of measured job cost |
 
-Answered on 2026-12-24: Q39 yes, Q41 yes, Q42 yes, forced handoff at 70%
-(`FACTORY_DESIGN.md` §11).
+Answered on 2026-12-24: Q39 yes, Q41 yes, Q42 yes; handoff push at 70%, force at
+85%. Q43 (raise the cost cap) is dropped: on the subscription there is no dollar
+cap (`FACTORY_DESIGN.md` §11).
 
 ## 6. Risks
 
@@ -257,4 +265,5 @@ Answered on 2026-12-24: Q39 yes, Q41 yes, Q42 yes, forced handoff at 70%
 | Spec-blind reviewers miss what they caught before | Compare `spec-gap` and escaped defects before and after step 3; the approver covers it meanwhile |
 | Claude Code changes hooks, flags or JSON | `claude_version` in every record; live spikes repeated after upgrades |
 | `setup-token` fails in containers (reports of 401 errors) | Test it first in step 6; fall back to a mounted sign-in folder, recorded as a deviation |
+| Anthropic changes how `claude -p` counts on a plan (announced for June 2026, then paused) | Check the help center before long bench runs |
 | Limits too tight, good runs are killed | Start loose, set from p95 after 20 runs |
