@@ -211,6 +211,17 @@ of 367K tokens, force it at 85%. Switchable with `auto_handoff`.
 "auto_handoff_force_percent": 85       // 311,950 tokens: enforce
 ```
 
+- **Changing them.** In `config.json` or with `./fx config`, like `auto_merge` today:
+
+  ```bash
+  ./fx config auto_handoff off
+  ./fx config auto_handoff_push_percent 65
+  ./fx config auto_handoff_force_percent 80
+  ./fx config auto_handoff_base_tokens 300000
+  ```
+
+  A change applies from the next `drive` start. Each run record holds the values
+  it ran with, so runs with different thresholds stay comparable.
 - **Why 367K and not the model's window.** The models run with a 1M window, but
   Claude Code's default window is 400K and it compacts at about 367K **[docs]**.
   The handoff has to come before that. After 85% about 55K tokens of room remain.
@@ -219,7 +230,7 @@ of 367K tokens, force it at 85%. Switchable with `auto_handoff`.
   to reach a clean point by itself.
 - **Fixed base.** Anthropic can change the default per model or version. `drive`
   therefore starts every agent with `--autocompact 400k`, so the base stays true.
-- **Validation.** `drive` refuses to start unless 10 ≤ push < force ≤ 90 and the
+- **Validation.** `./fx config` rejects the value and `drive` refuses to start unless 10 ≤ push < force ≤ 90 and the
   base is at most 367K.
 - **Off** means: no request, no forced stop. Checkpoints (4.2) and crash recovery
   still work, and compactions are counted.
@@ -299,7 +310,8 @@ run_id, session_id, attempt, continues_run, job, stage, round, agent, mode
 model_requested, model_actual, effort, agent_config_hash, claude_version
 started, ended, wall_s, turns
 tokens_in, tokens_out, cache_read, cache_write, cost_usd, priced
-context_peak, compactions, auto_handoff, context_at_handoff
+context_peak, compactions, context_at_handoff
+auto_handoff, handoff_push_percent, handoff_force_percent, handoff_base_tokens
 exit_reason, terminal_reason, exit_code
 handoff_expected, handoff_written, handoff_valid, handoff_stage (push | force | none)
 result_file, first_line
@@ -385,7 +397,8 @@ no tokens:
 - force at 85%: other tools denied, successor starts
 - `auto_handoff` off: same transcript, no marker, nothing denied
 - force ignored for 10 tool calls: agent stopped, counted as missing handoff
-- push ≥ force, or base out of range: `drive` does not start
+- push ≥ force, or base out of range: `./fx config` rejects it, `drive` does not start
+- changed percentages: push and force fire at the new token counts
 - `ANTHROPIC_API_KEY` set and `max_cost_usd: null`: `drive` does not start
 - continuation keeps the round number
 - unpriced model: highest price used, job marked

@@ -187,14 +187,14 @@ from that check in `fx doctor`. The pull request lists every deleted file.
 
 ### Step 7: checkpoints, handoffs and the trigger
 
-*Files:* `builder.md`, `guard`, `gate`, `drive`, `job`, `config.json`, new
+*Files:* `builder.md`, `guard`, `gate`, `drive`, `job`, `config.json`, `fx`, new
 `handoff-signal`. Spec: sections 4 and 5 of
 [plan-run-reliability.md](plan-run-reliability.md). **Run spike SP2 first.**
 
 1. Builder checkpoint per criterion, `job check-handoff`, machine handoff,
    continuation without a new round.
 2. The handoff trigger: push at 70%, force at 85% of 367K tokens, switch
-   `auto_handoff`.
+   `auto_handoff`. All four values can be set with `./fx config`.
 3. `## Decisions` in `build.md`, copied to `docs/decisions/` at merge (Q40).
 
 Two pull requests: 1 and 3, then 2.
