@@ -1,6 +1,6 @@
 # FACTORY_DESIGN.md — Agentic Code Factory ("Produktionsstraße")
 
-> Living design document. Version 0.11 · last updated 2026-12-19 · see Changelog at the end.
+> Living design document. Version 0.12 · last updated 2026-12-24 · see Changelog at the end.
 > Companion files: `docs/FACTORY_KNOWLEDGE.md` (theory with sources, configuration options, open-source alternatives and trade-offs) · `docs/FACTORY_TODO.md` (todo register with statuses).
 > Location in DARDS: `docs/FACTORY_DESIGN.md` (proposed for `protected_paths`, so factory jobs can't edit their own design).
 > Implementation: **DARDS** (Development Automation, Review & Deployment System), https://github.com/SamsonBold187-dev/dards. A fork of factory-sandbox, itself built on ZazenCodes' Software Factory v2; GPLv3.
@@ -515,7 +515,7 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 ## 10. Runtime implementation
 
 - **Runtime:** Claude Code agents from `.claude/agents/*.md`, guarded by `factory/bin/guard` (`PreToolUse`), started by `/factory run` (interactive orchestrator) or `fx drive` (deterministic, `claude -p --agent`).
-- **[DECIDED] Containers for every agent run** (§6.3).
+- **[DECIDED] Containers for every agent run** (§6.3), **and for the gate** (2026-12-24, Q41), because it executes code the builder wrote.
 - **[DECIDED] Transcripts:** readable by the orchestrator only; block Read/Grep/Glob on `factory/jobs/**/transcripts/**` for all other agents.
 - Not usable: agent teams (experimental; not spawned in `-p`).
 
@@ -582,6 +582,10 @@ DARDS's `fx bench` is the base. It replays past jobs from the starting commit an
 | 2026-12-19 | "Model API" egress = Anthropic hosts the CLI needs, independent of billing; WebSearch/WebFetch kept out of agent tool lists | DECIDED (gate check PROPOSED) |
 | 2026-12-19 | Dependencies: package source with allowlist (Q37 c); developer accepts new packages, factory manager manages the list | DECIDED (build PROPOSED) |
 | 2026-12-19 | Human roles: owner, developer (job approver), factory manager (§3.4) | DECIDED |
+| 2026-12-24 | One trigger forces the builder to hand off at 70% of 367K tokens; percentage and base configurable, `auto_handoff` switches it on or off (`plan-run-reliability.md` §5) | DECIDED (goal); mechanism PROPOSED |
+| 2026-12-24 | Only the builder writes handoffs; the other agents' result files count as theirs (Q39) | DECIDED |
+| 2026-12-24 | The gate runs in a container too (Q41) | DECIDED |
+| 2026-12-24 | WSL2 and Linux containers are fine; native Windows support goes once containers work (Q42) | DECIDED |
 
 ## 12. Owner notes → design (check of 2026-12-18)
 
@@ -924,6 +928,7 @@ Where Claude-specific features clearly win (e.g. prompt hooks for a quick live m
 
 ## Changelog
 
+- **2026-12-24 · v0.12:** Four owner decisions in §11: forced handoff trigger, builder-only handoffs, gate in a container, no native Windows support. §10 updated for the gate. Plans: `plan-implementation.md`, `plan-run-reliability.md`, `plan-context-forecast.md`.
 - **2026-12-19 · v0.11:**
   - Authentication recorded: owner's subscription via the Claude Code CLI; "model API" egress clarified as billing-independent; API-key wording removed.
   - Server-side WebSearch noted: tool lists, not egress, keep it out.

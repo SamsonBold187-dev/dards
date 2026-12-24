@@ -99,7 +99,7 @@ agents already leave exactly that: their result file.
 
 | Agent | Handoff | Reason |
 |---|---|---|
-| Builder | **yes** | Long, stateful, expensive to repeat |
+| Builder | **yes** (decided 2026-12-24, Q39) | Long, stateful, expensive to repeat |
 | Intake, spec-writer, approver | their result file | Short; a restart is cheaper than a handoff |
 | Reviewers | their review | Round N+1 already reads the own review of round N |
 
@@ -135,7 +135,7 @@ output from any other handoff in a repository.
 ```markdown
 HANDOFF: CONTINUE
 AGENT: builder   ROUND: 1   COMMIT: <sha>
-REASON: checkpoint | context | driver-request
+REASON: checkpoint | auto-handoff
 
 ## Done          criterion number → evidence (command and result)
 ## In progress   file, what is half done
@@ -178,58 +178,81 @@ Only the reasons that outlive the job:
 
 ## 5. The handoff trigger
 
-### 5.1 Threshold: absolute tokens, not a percentage
+**Decided by the owner on 2026-12-24:** one trigger that *forces* the builder to
+hand off at 70% of 367K tokens, switchable with `auto_handoff`.
 
-The earlier suggestion of "about 70% of the context" was wrong for these
-models. Opus 5.6, Sonnet 5.6 and Haiku 5.5 run with a 1M window, and Claude
-Code compacts at about 367K by default **[docs]**. 70% would never fire.
+### 5.1 Configuration
 
-Cost binds first. API-equivalent cost of **one** builder session, assuming
-context grows linearly from 20K (Opus prices in `config.json`, 5-minute cache):
+`factory/config.json`:
+
+```jsonc
+"auto_handoff": true,                  // false: no trigger, Claude Code compacts
+"auto_handoff_percent": 70,
+"auto_handoff_base_tokens": 367000     // 70% = 256,900 tokens
+```
+
+- **Why 367K and not the model's window.** The models run with a 1M window, but
+  Claude Code's default window is 400K and it compacts at about 367K **[docs]**.
+  The handoff has to come before that. 70% leaves about 110K tokens of room.
+- **Fixed base.** Anthropic can change the default per model or version. `drive`
+  therefore starts every agent with `--autocompact 400k`, so the base stays true.
+- **Validation.** `drive` refuses to start if the percentage is outside 10 to 90
+  or the base is above 367K.
+- **Off** means: no marker, no forced stop. Checkpoints (4.2) and crash recovery
+  still work, and compactions are counted.
+- The trigger covers the builder only (Q39). Another agent that gets this long
+  is compacted, and the run record shows it.
+- It works in `drive`. The interactive `/factory run` has no driver watching it.
+
+### 5.2 Mechanism
+
+The driver measures, a hook delivers, the guard enforces. The driver polls
+anyway, and the logic stays independent of Claude Code (design §17.4).
+
+1. After each poll the driver reads the last assistant record in the transcript:
+   `input + cache_read + cache_creation` tokens. The hook input can't replace
+   this: its `context_window` holds the window size, not the tokens used
+   **[docs]**. The file may lag by a message **[docs]**; the 110K of room covers
+   that.
+2. At the threshold it writes the marker
+   `factory/jobs/.drive/<session>.handoff`.
+3. **From then on the guard allows only** reading, `git status/diff/add/commit/push`
+   and writing the handoff file. Every other call is denied with the reason
+   "hand off now". This is what makes the trigger binding.
+4. A `PostToolUse` hook (`factory/bin/handoff-signal`) sees the marker and tells
+   the agent: commit the work as it is, push, write the handoff, stop
+   **[spike]**.
+5. The Stop hook sees marker and valid handoff and lets the agent stop, even if
+   checks fail.
+6. The driver starts a new builder session from the handoff, in the same round.
+7. No valid handoff after 10 more tool calls or 10 minutes: the driver stops the
+   agent and continues from the last checkpoint and the machine handoff. This
+   counts as a **missing handoff**.
+
+A `PreCompact` hook only records compactions. Blocking there would come too
+late: at the hard limit the request fails **[docs]**.
+
+After `max_continuations` (2) the job parks as `needs-human: size`.
+
+### 5.3 The cost cap gets in the way
+
+`max_cost_usd` is $5 for the whole job. API-equivalent cost of **one** builder
+session, assuming context grows linearly from 20K (Opus prices in `config.json`,
+5-minute cache; the call counts are guesses until section 6 delivers data):
 
 | Peak context | Model calls | Output | Cost |
 |---|---|---|---|
 | 100K | 50 | 25K | $1.60 |
-| 150K | 70 | 35K | $2.64 |
 | 200K | 90 | 45K | $3.88 |
-| 367K | 150 | 75K | $9.14 |
+| **257K (trigger)** | 110 | 57K | **$5.47** |
+| 367K (compaction) | 150 | 75K | $9.14 |
 
-`max_cost_usd` is $5 for the whole job. So a builder normally meets the cost cap
-before the first compaction (medium confidence; the call counts are guesses
-until section 6 delivers data).
+Step 5 adds a budget limit that stops a running agent. With $5 it would usually
+stop the builder *before* the trigger fires (medium confidence). So the cap has
+to rise with the trigger. **Recommendation: $12** (low confidence): one full
+session, one continuation and the other agents. Open as Q43.
 
-```jsonc
-"context_limits": { "soft": 150000, "hard": 220000, "autocompact": 300000 }
-```
-
-Starting values, low confidence.
-
-### 5.2 Mechanism
-
-| Option | Verdict |
-|---|---|
-| `PreCompact` hook blocks compaction | No. A block before the limit only continues uncompacted; at the limit the request fails **[docs]** |
-| `PostToolUse` hook computes usage itself | Possible, but the logic sits in a Claude-only hook (against design §17.4) |
-| `context_window` in the hook input | Not enough: it holds the window size, not the tokens used **[docs]** |
-| **Driver measures, hook only delivers** | **Recommended.** The driver polls anyway; the logic stays neutral |
-
-1. The driver reads the last assistant record in the transcript:
-   `input + cache_read + cache_creation` tokens. The file may lag by a message
-   **[docs]**; the distance between soft and hard covers that.
-2. At **soft** it writes `factory/jobs/.drive/<session>.handoff`.
-3. A `PostToolUse` hook (`factory/bin/handoff-signal`) sees the marker and
-   returns `additionalContext`: finish the current edit, commit, push, write
-   the handoff, stop **[spike]**.
-4. The Stop hook sees marker and valid handoff and lets the agent stop.
-5. At **hard** the guard allows only reads, `git add/commit/push` and writing
-   the handoff.
-6. Still nothing after 10 more tool calls: the driver stops the agent and
-   continues from the last checkpoint and the machine handoff. This counts as a
-   **missing handoff**.
-7. `--autocompact 300k` is the net below. A `PreCompact` hook records the
-   compaction and does not block it.
-
-### 5.3 Handoff or compaction: an experiment
+### 5.4 Handoff or compaction: an experiment
 
 The evidence conflicts. Anthropic needed fresh sessions with a handoff for
 Sonnet 4.5, and dropped them for Opus 4.5 in favour of automatic compaction,
@@ -237,11 +260,15 @@ because resets add complexity, tokens and latency
 ([source](https://www.anthropic.com/engineering/harness-design-long-running-apps)).
 Evidence strength: medium, one team, older models.
 
-So checkpoints (4.2) are built in any case, because they serve crashes. The
-trigger (5.2) is built only if section 6 shows compactions, or runs above
-`soft`, in more than 10% of builder runs. Then compare on the same jobs:
-arm A compacts at 200K, arm B hands off at 200K. Measure first-round gate pass,
-rounds, cost.
+The switch makes this testable on the same jobs. Both arms must act at the same
+size, otherwise the test compares sizes instead of methods:
+
+| Arm | Setting | Acts at |
+|---|---|---|
+| Handoff | `auto_handoff: true` | 257K |
+| Compaction | `auto_handoff: false`, `--autocompact 290k` | about 257K (compaction runs about 33K below the window; derived from the two values in the docs) |
+
+Measure first-round gate pass, rounds and cost.
 
 ## 6. Metrics
 
@@ -252,7 +279,7 @@ run_id, session_id, attempt, continues_run, job, stage, round, agent, mode
 model_requested, model_actual, effort, agent_config_hash, claude_version
 started, ended, wall_s, turns
 tokens_in, tokens_out, cache_read, cache_write, cost_usd, priced
-context_peak, compactions
+context_peak, compactions, auto_handoff, context_at_handoff
 exit_reason, terminal_reason, exit_code
 handoff_expected, handoff_written, handoff_valid
 result_file, first_line
@@ -308,7 +335,7 @@ available, so Airflow, Prefect and Temporal can all run here.
 Temporal is the best fit (medium confidence): one activity per agent run,
 calling the same `job` commands, compared with `drive` on the same jobs.
 
-## 8. Spikes (one live session, before step 5)
+## 8. Spikes (live; SP2 before step 7, the others before step 5)
 
 The Claude Code CLI was not signed in where this plan was written. Put the
 checks in `factory/tests/live/`, run by hand, not in CI.
@@ -316,7 +343,7 @@ checks in `factory/tests/live/`, run by hand, not in CI.
 | # | Question | If it fails |
 |---|---|---|
 | SP1 | Does the transcript grow during `claude -p`, with usage per message? | Use `--output-format stream-json` |
-| SP2 | Does the builder follow `additionalContext` and stop with a handoff? | Stop at soft, resume with the request as prompt |
+| SP2 | Does the builder follow `additionalContext` and stop with a handoff? | The driver stops it at the threshold and resumes the session once with the handoff request as prompt |
 | SP3 | Does `--resume` work after SIGTERM and after a hard kill? | New session from the handoff only |
 | SP4 | Does `--max-budget-usd` stop a run on the subscription? | The driver stops it from transcript usage |
 | SP5 | What does the JSON look like at a plan limit and at the context limit? | Match the message text |
@@ -332,6 +359,10 @@ no tokens:
 - expired sign-in with three queued jobs: none parked
 - third crash across two driver restarts: parked
 - requested handoff with failing checks: accepted; unrequested: refused
+- `auto_handoff` on: marker at 70% of the base, other tools denied, successor starts
+- `auto_handoff` off: same transcript, no marker, nothing denied
+- marker ignored for 10 tool calls: agent stopped, counted as missing handoff
+- percentage or base out of range: `drive` does not start
 - continuation keeps the round number
 - unpriced model: cap still stops the job
 - reviewer reads `handoffs/`: denied

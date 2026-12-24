@@ -32,8 +32,12 @@ confidence; measured in phase 2).
 
 | Target | Limit | Why |
 |---|---|---|
-| `context_peak` of the builder | `context_limits.soft` (150K) | Early handoff |
-| Job cost | `max_cost_usd` ($5) | Probably binds first |
+| Context need of the builder | the handoff trigger, 257K ([plan-run-reliability.md](plan-run-reliability.md) section 5) | Early handoff |
+| Job cost | `max_cost_usd` ($5 today, Q43) | Probably binds first |
+
+**Context need, not `context_peak`.** The trigger cuts every session at 257K, so
+the observed peak would hide how big a job really was. For a job with handoffs:
+`need = peak of session 1 + Σ (peak − start) of the later sessions`.
 
 ## 3. Method: reference class forecasting
 
@@ -48,7 +52,7 @@ C0 = context of the builder's first model call (measured, per agent version)
 F  = tokens of the files spec.md names under Context (bytes ÷ measured bytes per token)
 ```
 
-**Step B, the growth ratio.** For each finished job: `ratio = context_peak ÷ base`.
+**Step B, the growth ratio.** For each finished job: `ratio = need ÷ base`.
 It covers exploration, test output, edits and thinking.
 
 **Step C, an upper bound from past ratios** (split conformal prediction). Sort
@@ -62,7 +66,7 @@ the *n* ratios; the bound for coverage *c* is the ⌈(n+1)·c⌉-th smallest.
 
 **Worked example (invented numbers).** `base` = 20K + 15K = 35K. Nine past
 ratios: 1.8, 2.1, 2.4, 2.6, 3.0, 3.3, 3.9, 4.4, 6.2. For 80%: ⌈10 · 0.8⌉ = 8th
-value = 4.4. Upper bound 35K · 4.4 = **154K**, just above the soft limit.
+value = 4.4. Upper bound 35K · 4.4 = **154K**, size M: no handoff expected.
 
 **Assumption:** new jobs resemble past ones. A new model, builder prompt or
 repository starts a new reference class (`agent_config_hash` marks it). One
@@ -78,10 +82,13 @@ build` after the spec is sealed. It writes `forecast.json`.
 
 | Size | 80% bound | Action |
 |---|---|---|
-| S | ≤ 100K | build |
-| M | ≤ 150K | build |
-| L | ≤ 220K | build; the prompt names a planned handoff after about half of the criteria |
-| XL | > 220K, or cost bound > cap | park as `needs-human: size` |
+| S | ≤ 128K (half the trigger) | build |
+| M | ≤ 257K (the trigger) | build |
+| L | ≤ 480K (about two sessions) | build; one handoff expected, the prompt names a good point for it |
+| XL | > 480K, or cost bound > cap | park as `needs-human: size` |
+
+The limits follow `auto_handoff_percent` and `auto_handoff_base_tokens`. With
+`auto_handoff: false`, L means one expected compaction.
 
 For XL a person chooses: split, raise the limit for this job, or run anyway.
 The factory never splits by itself. Child issues are changes to what gets
@@ -100,7 +107,7 @@ forecast and come first:
 4. Refactoring and behaviour change are separate issues.
 5. Order the criteria so each can be committed alone. These are the checkpoints.
 
-The counts are heuristics (low confidence); check them against `context_peak`.
+The counts are heuristics (low confidence); check them against the measured need.
 
 **Shrink the input too.** Often cheaper than splitting:
 
@@ -115,7 +122,7 @@ Decide the rule before looking at data. The forecast gates only if, over at
 least 30 jobs:
 
 1. 70% to 90% of the 80% bounds held, and
-2. its quantile (pinball) loss beats the plain 80th percentile of past peaks.
+2. its quantile (pinball) loss beats the plain 80th percentile of past needs.
 
 Otherwise it stays a note in `fx show`. At 24 of 30 the 95% interval still runs
 from about 63% to 90%, so this rejects a bad forecast; it doesn't prove a good
@@ -129,7 +136,7 @@ the weighted count (Q25) and total cost per original request.
 | Phase | Content | Done when |
 |---|---|---|
 | 0 | Shaping rules 1 to 5 in the intake and spec-writer prompts; test output capped | The seven demo issues get the same intake decisions as before |
-| 1 | `context_peak`, `C0`, `F` recorded per builder run | 9 builder runs with complete records |
+| 1 | `context_peak`, start context, `C0`, `F` recorded per builder run | 9 builder runs with complete records |
 | 2 | `forecast` runs and logs, never parks; `fx eval forecast` shows coverage and loss | 30 jobs with forecast and outcome |
 | 3 | Sizes L and XL act, if section 6 holds | An oversized fixture issue parks with `size`, a small one does not |
 | 4 | `./fx split` | A split produces linked issues that wait for a person |

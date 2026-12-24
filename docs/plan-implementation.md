@@ -27,6 +27,9 @@ The decisions of 2026-12-18 and 2026-12-19 lived on the unmerged branch
 | Containers for every agent run | a manual recipe only | S1, C4 | 6 |
 | Interview creates issues | missing | I1 to I3 | 8 |
 | Package allowlist | missing | S4 | 9 |
+| Forced handoff at 70%, `auto_handoff` (2026-12-24) | missing | L6 | 7 |
+| Gate in a container (2026-12-24) | runs on the host | L8 | 6 |
+| No native Windows support (2026-12-24) | `fx.cmd`, Windows branches, Windows CI jobs | L9 | 6b |
 
 Already done, though the register said `in review`: A1, A2, A3.
 
@@ -152,25 +155,47 @@ definition. Spec: `FACTORY_DESIGN.md` §6.3.
    tested early.
 5. `containers: true` by default; no runtime stops the run; `false` warns at
    every start.
-6. **The gate runs in a container as well.** It executes tests and code the
-   builder wrote. The decision names agent runs only, so without this the
-   builder's code still runs on the host (question Q41).
+6. **The gate runs in a container as well** (decided 2026-12-24, Q41). It executes
+   tests and code the builder wrote. No model credential and no network.
 
 The driver runs in WSL2 or Linux and starts the containers.
 
 *Done when:* from inside a reviewer container, `spec.md`, the home folder and a
-foreign host are unreachable, and a demo job reaches `needs-human` approval.
+foreign host are unreachable, a test that writes to the home folder during the
+gate leaves the host untouched, and a demo job reaches `needs-human` approval.
 
-### Step 7: checkpoints and handoffs
+### Step 6b: drop native Windows support
 
-*Files:* `builder.md`, `guard`, `gate`, `drive`, `job`. Spec: section 4 there.
+Decided 2026-12-24 (Q42), only after step 6 works. A Windows machine uses WSL2 or
+containers.
+
+1. Remove the Windows jobs from `.github/workflows/factory-tests.yml`, `fx.cmd`,
+   and the Windows branches in `portable.py`, `drive`, `job`, `fx` and their tests.
+2. `fx doctor` on native Windows stops and points to WSL2.
+3. `README.md`, `docs/local-mode.md` and `docs/run-an-issue.md` describe WSL2
+   instead of Git Bash and PowerShell.
+
+*Done when:* the suite passes on Linux and no code asks for native Windows apart
+from that check in `fx doctor`. The pull request lists every deleted file.
+
+### Step 7: checkpoints, handoffs and the trigger
+
+*Files:* `builder.md`, `guard`, `gate`, `drive`, `job`, `config.json`, new
+`handoff-signal`. Spec: sections 4 and 5 of
+[plan-run-reliability.md](plan-run-reliability.md). **Run spike SP2 first**, and
+settle Q43 (cost cap), or the budget limit stops the builder before the trigger.
 
 1. Builder checkpoint per criterion, `job check-handoff`, machine handoff,
    continuation without a new round.
-2. `## Decisions` in `build.md`, copied to `docs/decisions/` at merge.
+2. The forced handoff at 70% of 367K tokens with the switch `auto_handoff`.
+3. `## Decisions` in `build.md`, copied to `docs/decisions/` at merge (Q40).
+
+Two pull requests: 1 and 3, then 2.
 
 *Done when:* a builder killed after its second criterion is continued by a new
-session that does not redo the first two.
+session that does not redo the first two; and with the base set low for the test,
+a real builder hands off at 70% and its successor finishes the round, while
+`auto_handoff: false` leaves the same job alone.
 
 ### Step 8: interview
 
@@ -192,11 +217,11 @@ Phases 0 to 2 of [plan-context-forecast.md](plan-context-forecast.md). Phase 0
 can go in any time after step 3, phase 1 comes with step 4. Phase 3 only if its
 rule holds.
 
-### Step 11: handoff trigger, conditional
+### Step 11: handoff against compaction
 
-Section 5 of [plan-run-reliability.md](plan-run-reliability.md). Build it only if
-more than 10% of at least 30 builder runs exceed the soft limit or compact. Run
-SP2 first, then the experiment in 5.3.
+The experiment in section 5.4 of [plan-run-reliability.md](plan-run-reliability.md),
+with `auto_handoff` as the switch. Needs jobs large enough to reach the trigger;
+the seven demo issues probably don't.
 
 Then continue with the `next` list in [FACTORY_TODO.md](FACTORY_TODO.md).
 
@@ -206,7 +231,10 @@ Then continue with the `next` list in [FACTORY_TODO.md](FACTORY_TODO.md).
 - 4 before 5: otherwise nobody can say whether recovery helped.
 - 5 before 6: containers need a `Runner` that can stop and resume.
 - 6 before 8 and 9: real issues bring untrusted text.
-- 11 last: probably the least needed part.
+- 7 after 5 and 6: the trigger uses the runner's token count and its way to stop
+  an agent, and has to work inside containers.
+- 6b after 6: until containers work, native Windows is still a fallback.
+- 11 last: it needs step 7 and enough data.
 
 Steps 8 and 10 can move forward without harm. Steps 5 and 6 can't be swapped
 cheaply.
@@ -216,10 +244,11 @@ cheaply.
 | Q | Question | Recommendation |
 |---|---|---|
 | Q38 | Does a developer's acceptance add a package to the allowlist directly? | open since 2026-12-19; blocks step 9 |
-| Q39 | Only the builder writes handoffs, the other agents' result file counts as theirs? | yes (high) |
 | Q40 | `docs/decisions/<job-id>.md` per merged job? | yes, only when a real decision was made (medium) |
-| Q41 | Gate in a container too? | yes (high) |
-| Q42 | Drop native Windows support (Windows CI jobs, branches in `portable.py`) once step 6 works? | yes (medium). Requirement 5 on the branch `docs/external-factory-plan` ("works on Windows without WSL") contradicts the owner's statement that WSL2 and Linux containers are fine; correct it there |
+| Q43 | Raise `max_cost_usd` from $5 to about $12 together with the trigger? | yes (medium on the need, low on the number); replace it with p90 of measured job cost |
+
+Answered on 2026-12-24: Q39 yes, Q41 yes, Q42 yes, forced handoff at 70%
+(`FACTORY_DESIGN.md` §11).
 
 ## 6. Risks
 
