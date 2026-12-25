@@ -60,3 +60,14 @@ Each agent, intake first, should be usable outside the full pipeline:
 - A repeatable check runs intake over a set of fixture issues and reports how
   many decisions match the expected ones.
 - `factory/tests/` covers the new runner, using `fake_claude.py`.
+
+## 2. The factory outside the target repository
+
+**Status:** proposal, not started.
+
+The factory, its job state and the demo app share one tree. To work on other
+repositories, open pull requests there and stop guarding itself from its own
+jobs, the factory has to move out of the target. The alternatives (embedded,
+vendored, engine + plugin, headless only, service), their trade-offs and a plan
+in phases are in [plan-external-factory.md](plan-external-factory.md). Its
+Phase 3 also removes the reason intake would reject issue 1.
